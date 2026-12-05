@@ -1402,9 +1402,14 @@ const Ring = ({
         onPointerDownCapture={(event) => {
           // clamped in from an edge, the ring can cover the puck: a press
           // where the puck is closes it, as a press on the puck does, and
-          // sets nothing; the hub, over the puck when the ring is not
-          // clamped, keeps its own press (redaphid/excalidraw#284)
+          // sets nothing — unless the press is on a tool, a pen or a
+          // colour, which still picks it: on a phone the clamped ring's
+          // middle band sits on the puck, so the brush would otherwise
+          // be untappable (redaphid/excalidraw#330). The hub, over the
+          // puck when the ring is not clamped, keeps its own press
+          // (redaphid/excalidraw#284).
           const rect = puck.current?.getBoundingClientRect();
+          const hit = hitAt(event.clientX, event.clientY);
           if (
             rect &&
             rect.width > 0 &&
@@ -1412,7 +1417,10 @@ const Ring = ({
             event.clientX <= rect.right &&
             event.clientY >= rect.top &&
             event.clientY <= rect.bottom &&
-            hitAt(event.clientX, event.clientY)?.kind !== "hub"
+            hit?.kind !== "hub" &&
+            hit?.kind !== "tool" &&
+            hit?.kind !== "pen" &&
+            hit?.kind !== "color"
           ) {
             event.preventDefault();
             event.stopPropagation();
