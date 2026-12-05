@@ -51,9 +51,8 @@ import { LONG_PRESS_DELAY, LONG_PRESS_TOLERANCE } from "../App.radialPalette";
 import { EquippedChip } from "./EquippedChip";
 import { chipSpot, isEquipped } from "./equipped";
 import { measureHostInsets, takesNoTaps as reachesCanvas } from "./hostChrome";
-import { getActivePenPreset } from "./penPresets";
+import { getActivePenPreset, type PenPresetId } from "./penPresets";
 
-import type { PenPresetId } from "./penPresets";
 import {
   dropPuck,
   forgetPuckPlace,
