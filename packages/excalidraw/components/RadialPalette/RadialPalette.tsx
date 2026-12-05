@@ -33,7 +33,12 @@ import {
   TextIcon,
   frameToolIcon,
   handIcon,
+  brushPenIcon,
+  linerPenIcon,
+  markerPenIcon,
+  pencilIcon,
   stickyNoteToolIcon,
+  washPenIcon,
 } from "../icons";
 import {
   PEN_SIZE_SLIDER_MAX,
@@ -46,7 +51,8 @@ import { LONG_PRESS_DELAY, LONG_PRESS_TOLERANCE } from "../App.radialPalette";
 import { EquippedChip } from "./EquippedChip";
 import { chipSpot, isEquipped } from "./equipped";
 import { measureHostInsets, takesNoTaps as reachesCanvas } from "./hostChrome";
-import { getActivePenPreset } from "./penPresets";
+import { getActivePenPreset, type PenPresetId } from "./penPresets";
+
 import {
   dropPuck,
   forgetPuckPlace,
@@ -136,6 +142,17 @@ export const TOOL_ICONS: Record<RadialTool, Icon> = {
   text: TextIcon,
   stickynote: stickyNoteToolIcon,
   frame: frameToolIcon,
+};
+
+/** the icon each built-in pen preset shows on the pens ring: the ring
+ * used to draw only a sample stroke and a text label for these, so the
+ * presets were the one ring with no icons at all */
+const PEN_PRESET_ICONS: Record<PenPresetId, Icon> = {
+  liner: linerPenIcon,
+  pencil: pencilIcon,
+  brush: brushPenIcon,
+  marker: markerPenIcon,
+  wash: washPenIcon,
 };
 
 /** the ring each hit kind's items belong to */
@@ -1385,9 +1402,14 @@ const Ring = ({
         onPointerDownCapture={(event) => {
           // clamped in from an edge, the ring can cover the puck: a press
           // where the puck is closes it, as a press on the puck does, and
-          // sets nothing; the hub, over the puck when the ring is not
-          // clamped, keeps its own press (redaphid/excalidraw#284)
+          // sets nothing — unless the press is on a tool, a pen or a
+          // colour, which still picks it: on a phone the clamped ring's
+          // middle band sits on the puck, so the brush would otherwise
+          // be untappable (redaphid/excalidraw#330). The hub, over the
+          // puck when the ring is not clamped, keeps its own press
+          // (redaphid/excalidraw#284).
           const rect = puck.current?.getBoundingClientRect();
+          const hit = hitAt(event.clientX, event.clientY);
           if (
             rect &&
             rect.width > 0 &&
@@ -1395,7 +1417,10 @@ const Ring = ({
             event.clientX <= rect.right &&
             event.clientY >= rect.top &&
             event.clientY <= rect.bottom &&
-            hitAt(event.clientX, event.clientY)?.kind !== "hub"
+            hit?.kind !== "hub" &&
+            hit?.kind !== "tool" &&
+            hit?.kind !== "pen" &&
+            hit?.kind !== "color"
           ) {
             event.preventDefault();
             event.stopPropagation();
@@ -1560,9 +1585,7 @@ const Ring = ({
                   )}
                   opacity={preset.state.currentItemOpacity / 100}
                 />
-                <text x={label.x} y={label.y} className="RadialPalette__label">
-                  {t(`radialPalette.pen_${preset.id}` as const)}
-                </text>
+                {placeIcon(PEN_PRESET_ICONS[preset.id], label.x, label.y)}
               </>,
             );
           })}
