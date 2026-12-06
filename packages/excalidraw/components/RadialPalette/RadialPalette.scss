@@ -246,6 +246,10 @@
    * ring; it draws a frame's corner bracket on the side that faces out */
   .RadialPalette__scale {
     position: absolute;
+    // above the ring svg: the svg is positioned, so it paints over the
+    // handle, and a colour hit path then covers the handle and swallows
+    // the drag that scales the ring
+    z-index: 1;
     right: 0;
     bottom: 0;
     width: 2.75rem;
