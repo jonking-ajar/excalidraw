@@ -250,6 +250,171 @@ describe("RadialPalette", () => {
     });
   });
 
+  describe("when the host suggests what fills the slots", () => {
+    const onPick = vi.fn();
+    const slots = vi.fn();
+    const suggestion = (id: string) => ({
+      id,
+      label: id.replace("-", " "),
+      icon: <svg data-testid={`slot-icon-${id}`} />,
+      onPick: (at: { x: number; y: number }) => onPick(id, at),
+    });
+    const slotIds = () =>
+      Array.from(
+        byTestId("radial-palette-slots")?.querySelectorAll("button") ?? [],
+        (node) => node.getAttribute("data-testid"),
+      );
+    const ringCenter = () => {
+      const { offsetLeft, offsetTop, width, height } = h.state;
+      const place = placeRing({ x: 0, y: 0 }, { width, height });
+      return { x: place.x + offsetLeft, y: place.y + offsetTop };
+    };
+
+    beforeEach(async () => {
+      onPick.mockReset();
+      slots.mockReset();
+      slots.mockReturnValue(
+        [
+          "status-card",
+          "bar-chart",
+          "progress-bar",
+          "sticky-note",
+          "portal",
+          "phone-frame",
+          "one-too-many",
+        ].map(suggestion),
+      );
+      await render(<Excalidraw radialPalette={{ slots }} />);
+    });
+
+    it("asks for nothing while the ring is closed", () => {
+      expect(slots).not.toHaveBeenCalled();
+      expect(byTestId("radial-palette-slots")).toBeNull();
+    });
+
+    describe("when the ring opens", () => {
+      beforeEach(() => {
+        openRing();
+      });
+
+      it("shows the first six, in the host's order, with their icons", () => {
+        expect(slotIds()).toEqual([
+          "radial-palette-slot-status-card",
+          "radial-palette-slot-bar-chart",
+          "radial-palette-slot-progress-bar",
+          "radial-palette-slot-sticky-note",
+          "radial-palette-slot-portal",
+          "radial-palette-slot-phone-frame",
+        ]);
+        expect(byTestId("slot-icon-status-card")).not.toBeNull();
+        expect(
+          byTestId("radial-palette-slot-bar-chart")!.getAttribute("aria-label"),
+        ).toBe("bar chart");
+      });
+
+      it("asks the host once", () => {
+        expect(slots).toHaveBeenCalledTimes(1);
+      });
+
+      describe("when one is tapped", () => {
+        beforeEach(() => {
+          tap("radial-palette-slot-bar-chart");
+        });
+
+        it("places it at the ring's center", () => {
+          expect(onPick).toHaveBeenCalledTimes(1);
+          expect(onPick).toHaveBeenCalledWith("bar-chart", ringCenter());
+        });
+
+        it("closes the ring", () => {
+          expect(ring()).toBeNull();
+        });
+
+        describe("when the ring opens again", () => {
+          beforeEach(() => {
+            slots.mockReturnValue([suggestion("portal")]);
+            openRing();
+          });
+
+          it("asks the host again, so a deleted source drops out", () => {
+            expect(slots).toHaveBeenCalledTimes(2);
+            expect(slotIds()).toEqual(["radial-palette-slot-portal"]);
+          });
+        });
+      });
+
+      describe("when one is dragged out of its slot", () => {
+        beforeEach(() => {
+          const slot = byTestId("radial-palette-slot-portal")!;
+          fireEvent.pointerDown(slot, {
+            pointerId: 7,
+            clientX: 50,
+            clientY: 50,
+          });
+          fireEvent.pointerMove(slot, {
+            pointerId: 7,
+            clientX: 50 + FLICK_DISTANCE * 4,
+            clientY: 50 + FLICK_DISTANCE * 6,
+          });
+          fireEvent.pointerUp(slot, {
+            pointerId: 7,
+            clientX: 50 + FLICK_DISTANCE * 4,
+            clientY: 50 + FLICK_DISTANCE * 6,
+          });
+          // the browser's click after the release
+          fireEvent.click(slot);
+        });
+
+        it("places it once, where it was let go", () => {
+          expect(onPick).toHaveBeenCalledTimes(1);
+          expect(onPick).toHaveBeenCalledWith("portal", {
+            x: 50 + FLICK_DISTANCE * 4,
+            y: 50 + FLICK_DISTANCE * 6,
+          });
+        });
+
+        it("closes the ring", () => {
+          expect(ring()).toBeNull();
+        });
+      });
+
+      describe("when a press on one barely moves", () => {
+        beforeEach(() => {
+          const slot = byTestId("radial-palette-slot-portal")!;
+          fireEvent.pointerDown(slot, {
+            pointerId: 7,
+            clientX: 50,
+            clientY: 50,
+          });
+          fireEvent.pointerMove(slot, {
+            pointerId: 7,
+            clientX: 53,
+            clientY: 52,
+          });
+          fireEvent.pointerUp(slot, { pointerId: 7, clientX: 53, clientY: 52 });
+          fireEvent.click(slot);
+        });
+
+        it("is a tap: it places it at the ring's center", () => {
+          expect(onPick).toHaveBeenCalledTimes(1);
+          expect(onPick).toHaveBeenCalledWith("portal", ringCenter());
+        });
+      });
+    });
+  });
+
+  describe("when the host suggests nothing", () => {
+    beforeEach(async () => {
+      await render(<Excalidraw radialPalette={{ slots: () => [] }} />);
+      openRing();
+    });
+
+    it("draws no slots", () => {
+      expect(ring()).not.toBeNull();
+      expect(byTestId("radial-palette-slots")).toBeNull();
+    });
+  });
+
   describe("when the host turns it on", () => {
     beforeEach(async () => {
       await render(<Excalidraw radialPalette css={PARCHMENT} />);
@@ -258,6 +423,20 @@ describe("RadialPalette", () => {
     it("renders the puck alone while closed", () => {
       expect(puck()).not.toBeNull();
       expect(ring()).toBeNull();
+    });
+
+    describe("when , is pressed in the focused editor, a host that takes no keys from the page", () => {
+      beforeEach(() => {
+        const editor = document.querySelector<HTMLElement>(
+          ".excalidraw-container",
+        )!;
+        editor.focus();
+        fireEvent.keyDown(editor, { key: KEYS.COMMA });
+      });
+
+      it("opens the ring", () => {
+        expect(ring()).not.toBeNull();
+      });
     });
 
     describe("when the canvas menu is open and , opens the ring", () => {
@@ -281,22 +460,28 @@ describe("RadialPalette", () => {
         openRing();
       });
 
-      it("writes every pen's name above its sample stroke, at any angle", () => {
-        // an 8px label's half height, and the widest sample's: its curve and
+      it("draws every pen's icon above its sample stroke, at any angle", () => {
+        // the icon's bottom edge, and the widest sample's: its curve and
         // half its 12px stroke, and a few pixels between them
-        const clearance = 18;
+        const clearance = 9;
         const crowded = h.app.radialPalette
           .getPresets()
           .map(({ id }) => {
             const segment = byTestId(`radial-pen-${id}`)!;
-            const label = segment.querySelector(".RadialPalette__label")!;
+            const icon = segment.querySelector(".RadialPalette__icon")!;
             const sample = segment.querySelector(".RadialPalette__sample")!;
             const sampleY = Number(
               /translate\(\S+ (\S+)\)/.exec(
                 sample.getAttribute("transform")!,
               )![1],
             );
-            return { id, gap: sampleY - Number(label.getAttribute("y")) };
+            return {
+              id,
+              gap:
+                sampleY -
+                (Number(icon.getAttribute("y")) +
+                  Number(icon.getAttribute("height"))),
+            };
           })
           .filter(({ gap }) => gap < clearance);
         expect(crowded).toEqual([]);
@@ -857,6 +1042,46 @@ describe("RadialPalette", () => {
       });
     });
 
+    describe("when a ring color inks a drawn shape and the hub's menu undoes it", () => {
+      let drawn = "";
+      beforeEach(() => {
+        // drawn, not set, so history holds the shape as it was
+        const rectangle = UI.createElement("rectangle", {
+          x: 400,
+          y: 400,
+          size: 40,
+        });
+        drawn = rectangle.strokeColor;
+        openRing();
+        tap("radial-color-1");
+        // still selected, so the hub opens the shape's menu
+        openRing();
+        tap("radial-palette-menu");
+      });
+
+      const menuItem = (name: string) =>
+        UI.queryContextMenu()?.querySelector<HTMLElement>(
+          `[data-testid="${name}"]`,
+        ) ?? null;
+
+      it("inked the shape", () => {
+        expect(h.elements[0].strokeColor).toBe("#9e3a33");
+        expect(h.state.selectedElementIds[h.elements[0].id]).toBe(true);
+      });
+
+      it("offers Undo and Redo in the shape's menu", () => {
+        expect(menuItem("deleteSelectedElements")).not.toBeNull();
+        expect(menuItem("undo")).not.toBeNull();
+        expect(menuItem("redo")).not.toBeNull();
+      });
+
+      it("puts the shape's color back with one Undo", () => {
+        expect(menuItem("undo")).not.toBeNull();
+        fireEvent.click(menuItem("undo")!);
+        expect(h.elements[0].strokeColor).toBe(drawn);
+      });
+    });
+
     describe("when the colors arc is flipped to fill and a color is picked", () => {
       beforeEach(() => {
         const rectangle = API.createElement({
@@ -1100,6 +1325,51 @@ describe("RadialPalette", () => {
 
       it("closes the ring", () => {
         expect(ring()).toBeNull();
+      });
+    });
+
+    describe("when , opens it from the editor with a rectangle selected, and Tab is pressed twice", () => {
+      const editor = () =>
+        document.querySelector<HTMLElement>("[data-excalidraw-id]")!;
+      const tab = (shiftKey = false) =>
+        fireEvent.keyDown(document.activeElement ?? document.body, {
+          key: KEYS.TAB,
+          shiftKey,
+        });
+      const items = () =>
+        Array.from(ring()!.querySelectorAll('[tabindex="0"]'));
+
+      beforeEach(() => {
+        const rectangle = API.createElement({ type: "rectangle" });
+        API.setElements([rectangle]);
+        API.setSelectedElements([rectangle]);
+        editor().focus();
+        Keyboard.keyPress(KEYS.COMMA);
+        tab();
+        tab();
+      });
+
+      it("puts focus on the ring's second item", () => {
+        expect(document.activeElement).toBe(items()[1]);
+      });
+
+      it("leaves the rectangle a rectangle", () => {
+        expect(h.elements[0].type).toBe("rectangle");
+      });
+
+      it("keeps the ring open", () => {
+        expect(ring()).not.toBeNull();
+      });
+
+      describe("when Shift+Tab goes back past the first item", () => {
+        beforeEach(() => {
+          tab(true);
+          tab(true);
+        });
+
+        it("wraps to the last item, not the editor", () => {
+          expect(document.activeElement).toBe(items().at(-1));
+        });
       });
     });
 

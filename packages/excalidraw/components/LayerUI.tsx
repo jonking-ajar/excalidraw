@@ -51,7 +51,9 @@ import { HelpDialog } from "./HelpDialog";
 import { ImageExportDialog } from "./ImageExportDialog";
 import { JSONExportDialog } from "./JSONExportDialog";
 import { Toast } from "./Toast";
+import { RadialFan } from "./RadialPalette/RadialFan";
 import { RadialPalette } from "./RadialPalette/RadialPalette";
+import { restingTool } from "./RadialPalette/equipped";
 import {
   ViewportStatusBadge,
   ViewportStatusBorder,
@@ -543,8 +545,10 @@ const LayerUI = ({
             editorInterface.formFactor !== "phone" && !!appState.openSidebar
           }
           tool={appState.activeTool.type}
+          resting={restingTool(editorInterface)}
         />
       )}
+      {!appState.viewModeEnabled && <RadialFan />}
     </>
   );
 

@@ -495,7 +495,7 @@ import { MagicIcon, copyIcon, fullscreenIcon } from "./icons";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import { findShapeByKey, TOGGLE_TOOLS } from "./Tools";
-import { isEquipped } from "./RadialPalette/equipped";
+import { isEquipped, restingTool } from "./RadialPalette/equipped";
 
 import UnlockPopup from "./UnlockPopup";
 
@@ -5778,15 +5778,20 @@ ${css}
       ) {
         const shape = findShapeByKey(event.key, this, event.shiftKey);
 
-        // `x` puts an equipped tool down and picks up the hand (#305); with
-        // nothing equipped it is still freedraw's second key; in view mode too,
-        // where the laser is the one tool to put down
+        // `x` puts an equipped tool down and picks up the one this device
+        // rests on, the hand on a phone or tablet and the pointer elsewhere
+        // (#305); with nothing equipped it is still freedraw's second key; in
+        // view mode too, where the laser is the one tool to put down
+        const resting = restingTool(
+          this.editorInterface,
+          this.state.viewModeEnabled,
+        );
         if (
           !event.shiftKey &&
           event.key === KEYS.X &&
-          isEquipped(this.state.activeTool.type)
+          isEquipped(this.state.activeTool.type, resting)
         ) {
-          this.setActiveTool({ type: "hand" });
+          this.setActiveTool({ type: resting });
           event.stopPropagation();
           return;
         }
@@ -13548,15 +13553,30 @@ ${css}
       return [actionCopy, ...options];
     }
 
+    // one row of icons, so the menu of a selection still fits a phone
     const zIndexActions: ContextMenuItems = [
       CONTEXT_MENU_SEPARATOR,
-      actionSendBackward,
-      actionBringForward,
-      actionSendToBack,
-      actionBringToFront,
+      {
+        row: "zIndex",
+        actions: [
+          actionSendToBack,
+          actionSendBackward,
+          actionBringForward,
+          actionBringToFront,
+        ],
+      },
     ];
 
     return [
+      // the hub opens this menu while a shape is selected, and on a phone it
+      // is the only way to undo a change made to that shape
+      {
+        row: "history",
+        actions: [
+          this.actionManager.actions.undo,
+          this.actionManager.actions.redo,
+        ],
+      },
       CONTEXT_MENU_SEPARATOR,
       actionCut,
       actionCopy,

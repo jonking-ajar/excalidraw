@@ -304,6 +304,36 @@ describe("the radial palette's puck", () => {
     });
   });
 
+  describe("when the ring, clamped in from the corner, covers the puck with a pen over it", () => {
+    beforeEach(() => {
+      // the puck, over the brush sector: the ring opens at the puck's
+      // centre, clamped to (234, 634) in this 400x800 editor, and the
+      // brush sits 54 degrees out, 100 units away, at (293, 715)
+      vi.spyOn(puck(), "getBoundingClientRect").mockReturnValue(
+        new DOMRect(280, 700, 40, 40),
+      );
+      press(300, 720);
+      lift(300, 720);
+    });
+
+    it("is open over the puck", () => {
+      expect(ring()).not.toBeNull();
+    });
+
+    describe("when the brush over the puck is pressed", () => {
+      beforeEach(() => {
+        const brush = queryByTestId(document.body, "radial-pen-brush")!;
+        fireEvent.pointerDown(brush, pointer(293, 715));
+        fireEvent.pointerUp(window, pointer(293, 715));
+        fireEvent.click(brush, { ...pointer(293, 715), detail: 1 });
+      });
+
+      it("picks the brush, instead of closing as a press on the puck", () => {
+        expect(window.h.state.activeTool.type).toBe("freedraw");
+      });
+    });
+  });
+
   describe("when the ring opens over the puck, its hub on it", () => {
     beforeEach(() => {
       vi.spyOn(puck(), "getBoundingClientRect").mockReturnValue(

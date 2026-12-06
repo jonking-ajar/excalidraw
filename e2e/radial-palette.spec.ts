@@ -274,6 +274,61 @@ test("opens at the pointer on , and closes on Escape", async ({ page }) => {
   await expect(page.getByTestId("radial-palette")).toBeHidden();
 });
 
+test("Tab walks the ring opened on , and never reaches the shape behind it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.use.hasTouch, "a keyboard gesture");
+  const { x, y } = await canvasCenter(page);
+  // the playground takes keys only inside the editor, as a host that does
+  // not handle them globally
+  await page.locator(".excalidraw-container").focus();
+  await page.keyboard.press("r");
+  expect(await activeTool(page)).toBe("rectangle");
+  await page.mouse.move(x - 60, y - 40);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await savedElements(page)).map(({ type }) => type))
+    .toEqual(["rectangle"]);
+  const before = await page.evaluate(() => ({
+    selected: Object.keys(
+      (window as Playground).excalidrawAPI?.getAppState().selectedElementIds ??
+        {},
+    ).length,
+    focus: document.activeElement?.className ?? null,
+  }));
+  expect(before.selected, "the new rectangle is selected").toBe(1);
+
+  await page.keyboard.press(",");
+  await expect(
+    page.getByTestId("radial-palette"),
+    `ring after , with ${JSON.stringify(before)}`,
+  ).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+
+  const inRing = () =>
+    page.evaluate(
+      () =>
+        !!document
+          .querySelector('[data-testid="radial-palette"]')
+          ?.contains(document.activeElement),
+    );
+  expect(await inRing(), "focus is on the ring's items").toBe(true);
+  await expect(page.locator(".ConvertElementTypePopup")).toHaveCount(0);
+  await expect(page.getByTestId("radial-palette")).toBeVisible();
+  // past the last item it wraps, and never lands on the editor
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+  }
+  expect(await inRing(), "still in the ring after 40 Tabs").toBe(true);
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(async () => (await savedElements(page))[0]?.type)
+    .toBe("rectangle");
+});
+
 test("a finger held still opens the ring under it, and a flick picks a shape", async ({
   page,
   browserName,
@@ -785,4 +840,95 @@ test("its corner scales the ring as a frame's does, and the size stays", async (
   await tap(page, testInfo, "radial-palette-puck");
   await expect(ring).toBeVisible();
   expect(await width()).toBeCloseTo(scaled, 0);
+});
+
+test("on a phone every slot round the ring lands on screen, wherever the ring opens", async ({
+  page,
+}, testInfo) => {
+  const viewport = page.viewportSize()!;
+  test.skip(viewport.width > 500, "a phone-wide screen");
+  await page.goto("/?theme=architect-parchment&slots=6");
+  await expect(page.getByTestId("radial-palette-puck")).toBeVisible();
+  const opens: [string, () => Promise<void>][] = [
+    [
+      "left edge",
+      async () => {
+        await page.mouse.move(40, 422);
+        await page.keyboard.press(",");
+      },
+    ],
+    [
+      "bottom left",
+      async () => {
+        await page.mouse.move(40, 800);
+        await page.keyboard.press(",");
+      },
+    ],
+    ["the puck", () => tap(page, testInfo, "radial-palette-puck")],
+  ];
+  const off: string[] = [];
+  for (const [where, open] of opens) {
+    await open();
+    await expect(page.getByTestId("radial-palette-slots")).toBeVisible();
+    for (let index = 0; index < 6; index++) {
+      const id = `radial-palette-slot-demo-${index}`;
+      const box = (await page.getByTestId(id).boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      const hit = await page.evaluate(
+        ([px, py]) =>
+          document
+            .elementFromPoint(px, py)
+            ?.closest("[data-testid]")
+            ?.getAttribute("data-testid") ?? null,
+        [x, y],
+      );
+      const onScreen =
+        box.x >= 0 &&
+        box.y >= 0 &&
+        box.x + box.width <= viewport.width &&
+        box.y + box.height <= viewport.height;
+      if (!onScreen || hit !== id) {
+        off.push(
+          `${where}: ${id} at ${Math.round(box.x)},${Math.round(
+            box.y,
+          )} hit ${hit}`,
+        );
+      }
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("radial-palette")).toBeHidden();
+  }
+  expect(off).toEqual([]);
+});
+test("the hub's menu undoes a ring color on the selected shape", async ({
+  page,
+}, testInfo) => {
+  const strokeColor = async () => (await savedElements(page))[0]?.strokeColor;
+  const { x, y } = await canvasCenter(page);
+  await tap(page, testInfo, "radial-palette-puck");
+  await tap(page, testInfo, "radial-tool-rectangle");
+  await page.mouse.move(x - 60, y - 40);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await savedElements(page)).map(({ type }) => type))
+    .toEqual(["rectangle"]);
+  const drawn = await strokeColor();
+
+  await tap(page, testInfo, "radial-palette-puck");
+  await tap(page, testInfo, "radial-color-1");
+  await expect.poll(strokeColor).toBe("#9e3a33");
+
+  // the shape is still selected, so the hub opens the shape's menu: on a
+  // phone the only way to undo
+  await tap(page, testInfo, "radial-palette-puck");
+  await tap(page, testInfo, "radial-palette-menu");
+  await expect(
+    page.locator('.context-menu li[data-testid="deleteSelectedElements"]'),
+  ).toBeVisible();
+  const undo = page.locator('.context-menu [data-testid="undo"]');
+  await expect(undo, "an Undo in the menu the hub opens").toBeVisible();
+  await undo.click();
+  await expect.poll(strokeColor).toBe(drawn);
 });

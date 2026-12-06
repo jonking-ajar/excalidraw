@@ -33,7 +33,12 @@ import {
   TextIcon,
   frameToolIcon,
   handIcon,
+  brushPenIcon,
+  linerPenIcon,
+  markerPenIcon,
+  pencilIcon,
   stickyNoteToolIcon,
+  washPenIcon,
 } from "../icons";
 import {
   PEN_SIZE_SLIDER_MAX,
@@ -46,7 +51,8 @@ import { LONG_PRESS_DELAY, LONG_PRESS_TOLERANCE } from "../App.radialPalette";
 import { EquippedChip } from "./EquippedChip";
 import { chipSpot, isEquipped } from "./equipped";
 import { measureHostInsets, takesNoTaps as reachesCanvas } from "./hostChrome";
-import { getActivePenPreset } from "./penPresets";
+import { getActivePenPreset, type PenPresetId } from "./penPresets";
+
 import {
   dropPuck,
   forgetPuckPlace,
@@ -64,6 +70,7 @@ import {
   OUTER_BAND,
   RING_RADIUS,
   SIZE_SLIDER,
+  SLOT_SIZE,
   TOOLS_BAND,
   arcPath,
   getRingLayout,
@@ -75,6 +82,7 @@ import {
   sectorPath,
   sliderAngle,
   sliderValue,
+  placeSlots,
   toPolar,
 } from "./radialLayout";
 import { RADIAL_TOOLS } from "./radialPaletteController";
@@ -91,6 +99,8 @@ import "./RadialPalette.scss";
 
 import type { ActionManager } from "../../actions/manager";
 import type { AppState } from "../../types";
+import type { RadialHostSlot } from "../../types";
+import type { RestingTool } from "./equipped";
 import type { PuckPlace } from "./puckPlace";
 import type { RingHit, Sector, Slider } from "./radialLayout";
 import type {
@@ -101,12 +111,12 @@ import type {
   RadialTool,
 } from "./radialPaletteController";
 
-type Icon = React.ReactElement<React.SVGProps<SVGSVGElement>>;
+export type Icon = React.ReactElement<React.SVGProps<SVGSVGElement>>;
 
 /** an icon as a square of `--control-icon-size` centered on `x, y` */
 /** puts an icon in its segment: a bare svg takes the place itself, anything
  * else (a host's component, say) fills a placed svg around it */
-const placeIcon = (icon: Icon, x: number, y: number) => {
+export const placeIcon = (icon: Icon, x: number, y: number) => {
   const place = {
     x: x - 9,
     y: y - 9,
@@ -121,7 +131,7 @@ const placeIcon = (icon: Icon, x: number, y: number) => {
   );
 };
 
-const TOOL_ICONS: Record<RadialTool, Icon> = {
+export const TOOL_ICONS: Record<RadialTool, Icon> = {
   selection: SelectionIcon,
   hand: handIcon,
   rectangle: RectangleIcon,
@@ -133,6 +143,17 @@ const TOOL_ICONS: Record<RadialTool, Icon> = {
   text: TextIcon,
   stickynote: stickyNoteToolIcon,
   frame: frameToolIcon,
+};
+
+/** the icon each built-in pen preset shows on the pens ring: the ring
+ * used to draw only a sample stroke and a text label for these, so the
+ * presets were the one ring with no icons at all */
+const PEN_PRESET_ICONS: Record<PenPresetId, Icon> = {
+  liner: linerPenIcon,
+  pencil: pencilIcon,
+  brush: brushPenIcon,
+  marker: markerPenIcon,
+  wash: washPenIcon,
 };
 
 /** the ring each hit kind's items belong to */
@@ -237,6 +258,7 @@ export const RadialPalette = React.memo(
     phone,
     besideSidebar,
     tool,
+    resting,
   }: {
     actionManager: ActionManager;
     phone: boolean;
@@ -244,6 +266,9 @@ export const RadialPalette = React.memo(
     besideSidebar: boolean;
     /** the active tool, shown on the palette's edge while it is equipped */
     tool: AppState["activeTool"]["type"];
+    /** the tool putting the equipped one down leaves: hand on a phone or
+     * tablet, pointer on a laptop or desktop (`restingTool`) */
+    resting: RestingTool;
   }) => {
     const app = useApp();
     const { container } = useExcalidrawContainer();
@@ -257,6 +282,9 @@ export const RadialPalette = React.memo(
       const onKeyDown = (event: KeyboardEvent) => {
         const { target } = event;
         const doc = app.ownerDocument;
+        // the editor's element as it is now: the context's value is filled
+        // in after this effect first runs, and is the same object after
+        const editor = app.excalidrawContainerValue.container;
         // like the editor's own shortcuts: from inside the editor, or from
         // anywhere with `handleKeyboardGlobally`, but never from a host's
         // focused control while nothing in the editor has focus
@@ -264,7 +292,7 @@ export const RadialPalette = React.memo(
           target instanceof Element &&
           target !== doc.body &&
           target !== doc.documentElement &&
-          !container?.contains(target);
+          !editor?.contains(target);
         if (
           !isPaletteKey(event) ||
           isTypingTarget(target) ||
@@ -281,7 +309,7 @@ export const RadialPalette = React.memo(
       const doc = app.ownerDocument;
       doc.addEventListener("keydown", onKeyDown);
       return () => doc.removeEventListener("keydown", onKeyDown);
-    }, [app, controller, container]);
+    }, [app, controller]);
 
     const puckCenter = (target: HTMLElement) => {
       const rect = target.getBoundingClientRect();
@@ -458,9 +486,9 @@ export const RadialPalette = React.memo(
     const shown = moving ?? place;
     const collapsed = !moving && !!place?.collapsed;
     const puckRef = useRef<HTMLButtonElement>(null);
-    const equipped = isEquipped(tool) ? tool : null;
+    const equipped = isEquipped(tool, resting) ? tool : null;
     const unequip = () => {
-      app.setActiveTool({ type: "hand" });
+      app.setActiveTool({ type: resting });
       controller.close();
     };
 
@@ -623,6 +651,8 @@ const Ring = ({
   const app = useApp();
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
+  /** the host's suggestions round the ring, asked for once as it opens */
+  const [slots] = useState(() => controller.hostSlots());
 
   const { offsetLeft, offsetTop, width, height } = appState;
   const { container } = useExcalidrawContainer();
@@ -1013,6 +1043,30 @@ const Ring = ({
         controller.close();
         return;
       }
+      // Tab walks the ring's items and wraps, from wherever focus was when
+      // it opened (the editor, after ","), so it never reaches the editor
+      // behind the ring, whose Tab would switch the selected shape
+      if (event.key === KEYS.TAB) {
+        const items = Array.from(
+          ringRef.current?.querySelectorAll<HTMLElement | SVGElement>(
+            '[tabindex="0"]',
+          ) ?? [],
+        );
+        if (items.length) {
+          event.preventDefault();
+          event.stopPropagation();
+          const at = items.findIndex((item) => item === event.target);
+          const step = event.shiftKey ? -1 : 1;
+          const next =
+            at < 0
+              ? event.shiftKey
+                ? items.length - 1
+                : 0
+              : (at + step + items.length) % items.length;
+          items[next].focus();
+        }
+        return;
+      }
       // a focused segment or slider handles its own keys
       if (
         event.target instanceof Node &&
@@ -1352,9 +1406,14 @@ const Ring = ({
         onPointerDownCapture={(event) => {
           // clamped in from an edge, the ring can cover the puck: a press
           // where the puck is closes it, as a press on the puck does, and
-          // sets nothing; the hub, over the puck when the ring is not
-          // clamped, keeps its own press (redaphid/excalidraw#284)
+          // sets nothing — unless the press is on a tool, a pen or a
+          // colour, which still picks it: on a phone the clamped ring's
+          // middle band sits on the puck, so the brush would otherwise
+          // be untappable (redaphid/excalidraw#330). The hub, over the
+          // puck when the ring is not clamped, keeps its own press
+          // (redaphid/excalidraw#284).
           const rect = puck.current?.getBoundingClientRect();
+          const hit = hitAt(event.clientX, event.clientY);
           if (
             rect &&
             rect.width > 0 &&
@@ -1362,7 +1421,10 @@ const Ring = ({
             event.clientX <= rect.right &&
             event.clientY >= rect.top &&
             event.clientY <= rect.bottom &&
-            hitAt(event.clientX, event.clientY)?.kind !== "hub"
+            hit?.kind !== "hub" &&
+            hit?.kind !== "tool" &&
+            hit?.kind !== "pen" &&
+            hit?.kind !== "color"
           ) {
             event.preventDefault();
             event.stopPropagation();
@@ -1527,9 +1589,7 @@ const Ring = ({
                   )}
                   opacity={preset.state.currentItemOpacity / 100}
                 />
-                <text x={label.x} y={label.y} className="RadialPalette__label">
-                  {t(`radialPalette.pen_${preset.id}` as const)}
-                </text>
+                {placeIcon(PEN_PRESET_ICONS[preset.id], label.x, label.y)}
               </>,
             );
           })}
@@ -1632,10 +1692,33 @@ const Ring = ({
             />
           </g>
         </svg>
+        <Slots
+          controller={controller}
+          slots={slots}
+          center={{ x: place.x + offsetLeft, y: place.y + offsetTop }}
+          scale={place.scale}
+          bounds={{ width, height }}
+          ring={place}
+        />
         {equipped &&
           (() => {
-            // on the ring's rim, in the ring's own box
-            const spot = chipSpot(place, size / 2, { width, height }, insets);
+            // on the ring's rim, in the ring's own box, clear of the slots
+            const taken = slots.length
+              ? placeSlots(slots.length, place, { width, height }).map(
+                  ({ x, y }) => ({
+                    x: place.x + x * place.scale,
+                    y: place.y + y * place.scale,
+                    radius: (SLOT_SIZE * place.scale) / 2,
+                  }),
+                )
+              : [];
+            const spot = chipSpot(
+              place,
+              size / 2,
+              { width, height },
+              insets,
+              taken,
+            );
             return (
               <EquippedChip
                 tool={equipped}
@@ -1649,5 +1732,112 @@ const Ring = ({
           })()}
       </div>
     </>
+  );
+};
+
+/**
+ * The host's suggestions round the outside of the ring. A tap or a key
+ * places one at the ring's center; a drag out of its slot places it where it
+ * is let go. Asked for once each time the ring opens.
+ */
+const Slots = ({
+  controller,
+  slots,
+  center,
+  scale,
+  bounds,
+  ring,
+}: {
+  controller: RadialPaletteController;
+  /** the host's suggestions, asked for once when the ring opened */
+  slots: readonly RadialHostSlot[];
+  /** the ring's center, in client coordinates */
+  center: ClientPoint;
+  scale: number;
+  /** the editor's size, which every slot stays inside */
+  bounds: { width: number; height: number };
+  /** the ring's center and scale, in editor terms */
+  ring: { x: number; y: number; scale: number };
+}) => {
+  const [drag, setDrag] = useState<{
+    id: string;
+    start: ClientPoint;
+    at: ClientPoint;
+    moved: boolean;
+  } | null>(null);
+  // the click a drag's release would also fire places nothing
+  const dropped = useRef(false);
+  if (!slots.length) {
+    return null;
+  }
+  const centers = placeSlots(slots.length, ring, bounds);
+  const side = SLOT_SIZE * scale;
+  const radius = RING_RADIUS * scale;
+  return (
+    <div className="RadialPalette__slots" data-testid="radial-palette-slots">
+      {slots.map((slot: RadialHostSlot, index) => {
+        const { x, y } = centers[index];
+        const dragged = drag?.id === slot.id && drag.moved ? drag : null;
+        return (
+          <button
+            key={slot.id}
+            type="button"
+            aria-label={slot.label}
+            title={slot.label}
+            data-testid={`radial-palette-slot-${slot.id}`}
+            className={clsx("RadialPalette__slot", {
+              "RadialPalette__slot--dragged": dragged,
+            })}
+            style={{
+              left: radius + x * scale - side / 2,
+              top: radius + y * scale - side / 2,
+              width: side,
+              height: side,
+              transform: dragged
+                ? `translate(${dragged.at.x - dragged.start.x}px, ${
+                    dragged.at.y - dragged.start.y
+                  }px)`
+                : undefined,
+            }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+              const at = { x: event.clientX, y: event.clientY };
+              setDrag({ id: slot.id, start: at, at, moved: false });
+            }}
+            onPointerMove={(event) => {
+              if (drag?.id !== slot.id) {
+                return;
+              }
+              const at = { x: event.clientX, y: event.clientY };
+              const moved =
+                drag.moved ||
+                Math.hypot(at.x - drag.start.x, at.y - drag.start.y) >
+                  FLICK_DISTANCE;
+              setDrag({ ...drag, at, moved });
+            }}
+            onPointerUp={(event) => {
+              if (drag?.id === slot.id && drag.moved) {
+                dropped.current = true;
+                controller.pickSlot(slot, {
+                  x: event.clientX,
+                  y: event.clientY,
+                });
+              }
+              setDrag(null);
+            }}
+            onPointerCancel={() => setDrag(null)}
+            onClick={() => {
+              if (dropped.current) {
+                dropped.current = false;
+                return;
+              }
+              controller.pickSlot(slot, center);
+            }}
+          >
+            {slot.icon}
+          </button>
+        );
+      })}
+    </div>
   );
 };
