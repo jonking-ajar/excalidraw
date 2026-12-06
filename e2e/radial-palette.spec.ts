@@ -547,20 +547,10 @@ test("every colour a finger can pick owns a 44px run each way, and nothing else'
   // that, so its corners keep clear of the sector's edges in every browser
   const sectors = await page.locator('[data-testid^="radial-color-"]').count();
   const wide = Math.ceil(22 / Math.sin(Math.PI / 2 / sectors)) + 6;
-  // the scale handle is a control, not a pickable: it owns its own 44px,
-  // so a colour run yields where the handle sits over it
-  const handleBox = await page
-    .getByTestId("radial-palette-scale")
-    .boundingBox();
 
   for (const id of ids) {
     const swatch = await center(page, id);
     const angle = Math.atan2(swatch.y - ring.y, swatch.x - ring.x);
-    /** the screen point `radius` out and `across` along from the ring */
-    const point = (radius: number, across: number) => [
-      ring.x + (Math.cos(angle) * radius - Math.sin(angle) * across) * scale,
-      ring.y + (Math.sin(angle) * radius + Math.cos(angle) * across) * scale,
-    ];
     /** the test id of what owns the point `radius` out and `across` along */
     const owner = (radius: number, across: number) =>
       page.evaluate(
@@ -569,39 +559,30 @@ test("every colour a finger can pick owns a 44px run each way, and nothing else'
             .elementFromPoint(x, y)
             ?.closest("[data-testid]")
             ?.getAttribute("data-testid") ?? null,
-        point(radius, across),
+        [
+          ring.x +
+            (Math.cos(angle) * radius - Math.sin(angle) * across) * scale,
+          ring.y +
+            (Math.sin(angle) * radius + Math.cos(angle) * across) * scale,
+        ],
       );
-    /** the point lies under the scale handle, whose own 44px it is */
-    const underHandle = (radius: number, across: number) => {
-      const [x, y] = point(radius, across);
-      return (
-        !!handleBox &&
-        x >= handleBox.x &&
-        x <= handleBox.x + handleBox.width &&
-        y >= handleBox.y &&
-        y <= handleBox.y + handleBox.height
-      );
-    };
-    /** who should own the point: the colour, or the handle where it sits */
-    const want = (radius: number, across: number) =>
-      underHandle(radius, across) ? "radial-palette-scale" : id;
 
     // out through the swatch: 44px of it, from the ring's colour band out
     for (let radius = 126; radius <= 170; radius += 4) {
       expect(`${id} at ${radius}: ${await owner(radius, 0)}`).toBe(
-        `${id} at ${radius}: ${want(radius, 0)}`,
+        `${id} at ${radius}: ${id}`,
       );
     }
     // across its outer part: 44px of it
     for (let across = -22; across <= 22; across += 4) {
       expect(`${id} across ${across}: ${await owner(wide, across)}`).toBe(
-        `${id} across ${across}: ${want(wide, across)}`,
+        `${id} across ${across}: ${id}`,
       );
     }
     // a finger nearer this swatch than its neighbours never picks one of them
     const step = await owner(141, 14);
     const back = await owner(141, -14);
-    expect([step, back]).toEqual([want(141, 14), want(141, -14)]);
+    expect([step, back]).toEqual([id, id]);
     // and the pen band just inside keeps its own pixels
     expect(await owner(118, 0)).not.toMatch(/^radial-color-/);
   }
