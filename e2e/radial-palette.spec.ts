@@ -550,9 +550,7 @@ test("every colour a finger can pick owns a 44px run each way, and nothing else'
   // the equipped chip is a control, not a pickable: it owns its own 44px
   // on the rim, so a colour run yields where the chip sits over it (on an
   // iPad the chip rides the right edge, over the fill chip's outer reach)
-  const chipBox = (await page
-    .getByTestId("radial-palette-equipped")
-    .count())
+  const chipBox = (await page.getByTestId("radial-palette-equipped").count())
     ? await page.getByTestId("radial-palette-equipped").boundingBox()
     : null;
 
