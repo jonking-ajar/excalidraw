@@ -489,6 +489,125 @@ test("a held puck moves, tucks against a side, comes back, and stays put", async
   await page.screenshot({ path: testInfo.outputPath("puck-back.png") });
 });
 
+test("a finger a little past a colour still picks it", async ({
+  page,
+}, testInfo) => {
+  test.skip(!testInfo.project.use.hasTouch, "a touch target");
+  await tap(page, testInfo, "radial-palette-puck");
+  await expect(page.getByTestId("radial-palette")).toBeVisible();
+  const ring = await ringCenter(page);
+  const swatch = await center(page, "radial-color-1");
+  const color = await page
+    .getByTestId("radial-color-1")
+    .getAttribute("aria-label");
+  const away = Math.hypot(swatch.x - ring.x, swatch.y - ring.y);
+
+  await page.touchscreen.tap(
+    swatch.x + ((swatch.x - ring.x) / away) * 20,
+    swatch.y + ((swatch.y - ring.y) / away) * 20,
+  );
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              excalidrawAPI: {
+                getAppState: () => { currentItemStrokeColor: string };
+              };
+            }
+          ).excalidrawAPI.getAppState().currentItemStrokeColor,
+      ),
+    )
+    .toBe(color);
+});
+
+test("every colour a finger can pick owns a 44px run each way, and nothing else's", async ({
+  page,
+}, testInfo) => {
+  test.skip(!testInfo.project.use.hasTouch, "a touch target");
+  // opened mid-screen, so every target's outer reach lies on the screen (from
+  // the puck the ring sits at the edge and the fill chip's reach runs off it)
+  const viewport = page.viewportSize()!;
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  await page.keyboard.press(",");
+  await expect(page.getByTestId("radial-palette")).toBeVisible();
+  const ring = await ringCenter(page);
+  const scale =
+    (await page.getByTestId("radial-palette").boundingBox())!.width / 316;
+  const ids = await page
+    .locator('[data-testid^="radial-color-"]:not([aria-disabled="true"])')
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-testid")!),
+    );
+  expect(ids.length).toBeGreaterThan(1);
+  // the colours, the empty recent slots and the fill chip share the top half;
+  // 44px across holds from where the sector is that wide; measured 6px past
+  // that, so its corners keep clear of the sector's edges in every browser
+  const sectors = await page.locator('[data-testid^="radial-color-"]').count();
+  const wide = Math.ceil(22 / Math.sin(Math.PI / 2 / sectors)) + 6;
+  // the equipped chip is a control, not a pickable: it owns its own 44px
+  // on the rim, so a colour run yields where the chip sits over it (on an
+  // iPad the chip rides the right edge, over the fill chip's outer reach)
+  const chipBox = (await page.getByTestId("radial-palette-equipped").count())
+    ? await page.getByTestId("radial-palette-equipped").boundingBox()
+    : null;
+
+  for (const id of ids) {
+    const swatch = await center(page, id);
+    const angle = Math.atan2(swatch.y - ring.y, swatch.x - ring.x);
+    /** the screen point `radius` out and `across` along from the ring */
+    const point = (radius: number, across: number) => [
+      ring.x + (Math.cos(angle) * radius - Math.sin(angle) * across) * scale,
+      ring.y + (Math.sin(angle) * radius + Math.cos(angle) * across) * scale,
+    ];
+    /** the test id of what owns the point `radius` out and `across` along */
+    const owner = (radius: number, across: number) =>
+      page.evaluate(
+        ([x, y]) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest("[data-testid]")
+            ?.getAttribute("data-testid") ?? null,
+        point(radius, across),
+      );
+    /** the point lies under the equipped chip, whose own 44px it is: the
+     *  chip is a circle, so a point in its box corners is not under it */
+    const underChip = (radius: number, across: number) => {
+      if (!chipBox) {
+        return false;
+      }
+      const [x, y] = point(radius, across);
+      const cx = chipBox.x + chipBox.width / 2;
+      const cy = chipBox.y + chipBox.height / 2;
+      return Math.hypot(x - cx, y - cy) <= chipBox.width / 2;
+    };
+    /** who should own the point: the colour, or the chip where it sits */
+    const want = (radius: number, across: number) =>
+      underChip(radius, across) ? "radial-palette-equipped" : id;
+
+    // out through the swatch: 44px of it, from the ring's colour band out
+    for (let radius = 126; radius <= 170; radius += 4) {
+      expect(`${id} at ${radius}: ${await owner(radius, 0)}`).toBe(
+        `${id} at ${radius}: ${want(radius, 0)}`,
+      );
+    }
+    // across its outer part: 44px of it
+    for (let across = -22; across <= 22; across += 4) {
+      expect(`${id} across ${across}: ${await owner(wide, across)}`).toBe(
+        `${id} across ${across}: ${want(wide, across)}`,
+      );
+    }
+    // a finger nearer this swatch than its neighbours never picks one of them
+    const step = await owner(141, 14);
+    const back = await owner(141, -14);
+    expect([step, back]).toEqual([want(141, 14), want(141, -14)]);
+    // and the pen band just inside keeps its own pixels
+    expect(await owner(118, 0)).not.toMatch(/^radial-color-/);
+  }
+});
+
 test("a held hub carries the open ring, which stays open where it lands", async ({
   page,
   browserName,

@@ -296,6 +296,10 @@
    * ring; it draws a frame's corner bracket on the side that faces out */
   .RadialPalette__scale {
     position: absolute;
+    // centred on the ring corner, as a frame handle is: its middle then
+    // sits past the colour hit paths and the slots, so the drag that scales
+    // the ring always starts on the handle
+    transform: translate(50%, 50%);
     right: 0;
     bottom: 0;
     width: 2.75rem;
@@ -327,6 +331,7 @@
   .RadialPalette__scale--left {
     right: auto;
     left: 0;
+    transform: translate(-50%, 50%);
     cursor: nesw-resize;
 
     &::after {
@@ -340,6 +345,7 @@
   .RadialPalette__scale--top {
     bottom: auto;
     top: 0;
+    transform: translate(50%, -50%);
     cursor: nesw-resize;
 
     &::after {
@@ -351,6 +357,7 @@
   }
 
   .RadialPalette__scale--left.RadialPalette__scale--top {
+    transform: translate(-50%, -50%);
     cursor: nwse-resize;
   }
 
@@ -426,6 +433,10 @@
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  .RadialPalette__hit {
+    fill: transparent;
   }
 
   .RadialPalette__swatch {
