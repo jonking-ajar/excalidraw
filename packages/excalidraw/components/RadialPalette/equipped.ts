@@ -32,8 +32,9 @@ export const CHIP_RADIUS = 22;
 const CHIP_GAP = 4;
 /** where the chip may sit on the rim, in screen degrees (0 is right, -90 is
  * up), in order of preference: the right edge first, then round over the top
- * to the left, then the bottom */
-const CHIP_ANGLES = [0, -30, -60, -90, -120, -150, 180, 30, 60, 90];
+ * to the left, then round the bottom from the right and from the left (a
+ * ring held low on a phone has room only there) */
+const CHIP_ANGLES = [0, -30, -60, -90, -120, -150, 180, 30, 60, 90, 150, 120];
 
 /** something already round the palette's rim, such as a host's slot: a
  * center and how far from it the chip must keep */

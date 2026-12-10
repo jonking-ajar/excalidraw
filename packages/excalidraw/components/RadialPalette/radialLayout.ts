@@ -254,22 +254,31 @@ export const placeRing = (
 
 /** the most suggestions a host can put round the ring */
 export const MAX_SLOTS = 6;
-/** a suggested slot's side, in palette units: a thumb wide at full size */
-export const SLOT_SIZE = 40;
+/** a suggested slot's side, in palette units: a thumb's 44px at full size */
+export const SLOT_SIZE = 44;
 /** how far a slot's center sits from the ring's: just outside it */
 export const SLOT_RADIUS = RING_RADIUS + SLOT_SIZE / 2 + 8;
 /** the angle between two neighbouring slots' centers */
 const SLOT_STEP = 26;
+/** the angles tried, widest first, when the slots' arc does not fit: the
+ * last keeps 4 units between neighbours, so the slots close up round the
+ * outside of the ring on a narrow phone rather than being pulled in over it */
+const SLOT_STEPS = [
+  SLOT_STEP,
+  22,
+  18,
+  Math.ceil((2 * Math.asin((SLOT_SIZE + 4) / 2 / SLOT_RADIUS) * 180) / Math.PI),
+];
 
 /**
  * Where each of `count` suggested slots sits round the outside of the ring,
  * as a center in palette units: an arc centered on `toward` degrees, the top
- * by default.
+ * by default, `step` degrees between neighbours.
  */
-export const slotCenters = (count: number, toward = 270) => {
+export const slotCenters = (count: number, toward = 270, step = SLOT_STEP) => {
   const shown = Math.min(count, MAX_SLOTS);
   return Array.from({ length: shown }, (_, index) =>
-    polar(SLOT_RADIUS, toward + (index - (shown - 1) / 2) * SLOT_STEP),
+    polar(SLOT_RADIUS, toward + (index - (shown - 1) / 2) * step),
   );
 };
 
@@ -297,8 +306,9 @@ export const SLOT_INSET = { x: 8, y: 48 };
  * Where `count` slots sit round a ring placed at `ring` (its center and
  * scale, in editor terms) inside `bounds`, in palette units: the arc
  * `slotsToward` picks, else the nearest turn of it whose every slot lies
- * inside the editor clear of `inset`, else that arc with each slot pulled
- * inside, so no slot is ever off screen.
+ * inside the editor clear of `inset`, else the same with the slots closer
+ * together, else that arc with each slot pulled inside, so no slot is ever
+ * off screen.
  */
 export const placeSlots = (
   count: number,
@@ -314,11 +324,13 @@ export const placeSlots = (
     return ex >= left && ex <= right && ey >= top && ey <= bottom;
   };
   const toward = slotsToward(ring, bounds);
-  for (let turn = 0; turn <= 180; turn += 10) {
-    for (const way of turn ? [turn, -turn] : [0]) {
-      const centers = slotCenters(count, toward + way);
-      if (centers.every(inside)) {
-        return centers;
+  for (const step of SLOT_STEPS) {
+    for (let turn = 0; turn <= 180; turn += 10) {
+      for (const way of turn ? [turn, -turn] : [0]) {
+        const centers = slotCenters(count, toward + way, step);
+        if (centers.every(inside)) {
+          return centers;
+        }
       }
     }
   }

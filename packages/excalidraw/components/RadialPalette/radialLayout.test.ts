@@ -324,6 +324,34 @@ describe("placeSlots", () => {
       expect(off).toEqual([]);
     });
   });
+
+  describe.each([
+    ["an iPhone SE", { width: 375, height: 667 }],
+    ["a folded Galaxy Fold", { width: 344, height: 882 }],
+  ])("on %s, with the ring opened from the puck", (_, screen) => {
+    const ring = placeRing(
+      { x: screen.width - 40, y: screen.height - 60 },
+      screen,
+      8,
+    );
+    const centers = placeSlots(6, ring, screen);
+
+    it("keeps every slot round the outside of the ring, off its colours", () => {
+      const inside = centers.filter(
+        ({ x, y }) => Math.hypot(x, y) < RING_RADIUS + SLOT_SIZE / 2,
+      );
+      expect(inside).toEqual([]);
+    });
+
+    it("keeps the slots from overlapping one another", () => {
+      const overlapping = centers.filter((a, i) =>
+        centers.some(
+          (b, j) => i !== j && Math.hypot(a.x - b.x, a.y - b.y) < SLOT_SIZE,
+        ),
+      );
+      expect(overlapping).toEqual([]);
+    });
+  });
 });
 describe("placeRing with the host's bands", () => {
   const bounds = { width: 390, height: 844 };
