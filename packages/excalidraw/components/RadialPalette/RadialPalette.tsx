@@ -1213,6 +1213,7 @@ const Ring = ({
       aria-pressed={active}
       aria-disabled={disabled || undefined}
       data-testid={testId}
+      data-ring={ring}
       className={clsx("RadialPalette__segment", {
         "RadialPalette__segment--active": active,
         "RadialPalette__segment--highlight":

@@ -17,6 +17,8 @@
   --canvas-frame-name-color: #0f380f;
   --canvas-frame-name-size: 12;
   --color-selection: #306230;
+  /* the selected tool: the accent, deep enough for its icon */
+  --control-selected: #0f380f;
   --element-stroke-color: #0f380f;
   --element-background-color: transparent;
   --element-fill-style: cross-hatch;

@@ -14,8 +14,8 @@
     padding: 0.5rem;
     border: none;
     border-radius: 50%;
-    background: var(--control-surface);
-    box-shadow: var(--control-shadow);
+    background: var(--control-fill);
+    box-shadow: var(--control-depth);
     color: var(--control-ink);
     cursor: pointer;
     pointer-events: all;
@@ -65,7 +65,7 @@
     &--moving {
       cursor: grabbing;
       transform: translate(-50%, -50%) scale(1.15);
-      box-shadow: var(--control-shadow), var(--control-shadow);
+      box-shadow: var(--control-depth), var(--control-shadow);
     }
 
     // tucked against a side: a dot that brings the puck back on a tap
@@ -81,8 +81,8 @@
         position: absolute;
         inset: 0.75rem;
         border-radius: 50%;
-        background: var(--control-surface);
-        box-shadow: var(--control-shadow);
+        background: var(--control-fill);
+        box-shadow: var(--control-depth);
       }
 
       svg {
@@ -90,8 +90,12 @@
       }
     }
 
+    // open: the ring's group, lit in the accent
     &[aria-expanded="true"] {
       background: var(--control-surface-active);
+      box-shadow: inset 0 0 0 var(--control-active-width) var(--control-accent),
+        var(--control-shadow);
+      color: var(--control-accent);
     }
 
     svg {
@@ -112,9 +116,17 @@
     padding: 0;
     border: none;
     border-radius: 50%;
-    background: var(--control-surface);
-    box-shadow: var(--control-shadow);
-    color: var(--control-accent);
+    // the tool in hand, as the ring shows it selected
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.22),
+        rgba(255, 255, 255, 0)
+      ),
+      var(--control-selected);
+    box-shadow: inset 0 1px 0 var(--control-highlight),
+      0 0 0 2px var(--control-surface), 0 3px 10px -2px var(--control-glow),
+      var(--control-shadow);
+    color: var(--control-on-selected);
     cursor: pointer;
     pointer-events: all;
     touch-action: none;
@@ -126,7 +138,7 @@
       var(--control-motion-easing);
 
     &:hover {
-      background: var(--control-surface-hover);
+      background: var(--control-selected);
     }
   }
 
@@ -155,6 +167,7 @@
     height: 1rem;
     border-radius: 50%;
     background: var(--control-ink);
+    box-shadow: 0 0 0 1.5px var(--control-surface);
     color: var(--control-surface);
 
     svg {
@@ -214,7 +227,7 @@
     cursor: grabbing;
 
     .RadialPalette__disc {
-      box-shadow: var(--control-shadow), var(--control-shadow);
+      box-shadow: var(--control-depth), var(--control-shadow);
     }
 
     .RadialPalette__hub {
@@ -250,8 +263,8 @@
     padding: 0;
     border: var(--control-rule-width) solid var(--control-rule);
     border-radius: 25%;
-    background: var(--control-surface);
-    box-shadow: var(--control-shadow);
+    background: var(--control-fill);
+    box-shadow: var(--control-depth);
     color: var(--control-ink);
     cursor: grab;
     pointer-events: all;
@@ -287,9 +300,14 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: var(--control-surface);
+    // a dome lit from above
+    background: radial-gradient(
+      140% 90% at 50% 0%,
+      var(--control-surface-raised),
+      var(--control-surface) 60%
+    );
     border: var(--control-rule-width) solid var(--control-rule);
-    box-shadow: var(--control-shadow);
+    box-shadow: var(--control-depth);
   }
 
   /* the corner a frame would have, a finger's size: dragged, it scales the
@@ -403,19 +421,38 @@
 
   // the highlight a flick, a knob or the arrow keys move
   .RadialPalette__segment--highlight .RadialPalette__segment-bg {
-    fill: var(--control-surface-hover);
-    stroke: var(--control-accent);
-    stroke-width: var(--control-rule-width);
-  }
-
-  .RadialPalette__segment--active .RadialPalette__segment-bg {
     fill: var(--control-surface-active);
     stroke: var(--control-accent);
     stroke-width: var(--control-active-width);
   }
 
+  // the selected tool, pen or style: filled with the accent, lifted by its
+  // glow
+  .RadialPalette__segment--active .RadialPalette__segment-bg {
+    fill: var(--control-selected);
+    stroke: none;
+    filter: drop-shadow(0 2px 5px var(--control-glow));
+  }
+
+  .RadialPalette__segment--active .RadialPalette__icon {
+    color: var(--control-on-selected);
+  }
+
+  // a colour shows itself: the current one is ringed in the accent
+  .RadialPalette__segment--active[data-ring="colors"]
+    .RadialPalette__segment-bg {
+    fill: var(--control-surface-active);
+    stroke: var(--control-accent);
+    stroke-width: calc(var(--control-active-width) + 1px);
+    filter: none;
+  }
+
   .RadialPalette__segment--disabled {
     cursor: default;
+  }
+
+  .RadialPalette__segment--disabled .RadialPalette__icon {
+    color: var(--control-ink-disabled);
   }
 
   .RadialPalette__segment--disabled:hover .RadialPalette__segment-bg {
@@ -499,7 +536,8 @@
   }
 
   .RadialPalette__hub-bg {
-    fill: var(--control-surface);
+    fill: var(--control-surface-raised);
+    filter: drop-shadow(var(--control-lift));
     transition: fill var(--control-motion-duration) var(--control-motion-easing);
   }
 
@@ -520,6 +558,7 @@
     user-select: none;
     -webkit-user-select: none;
     font-family: var(--control-font);
+    color: var(--control-ink);
   }
 
   .RadialFan__svg {
@@ -531,20 +570,28 @@
   }
 
   .RadialFan__cell path {
-    fill: var(--control-surface);
+    fill: var(--control-surface-raised);
     stroke: var(--control-rule);
     stroke-width: var(--control-rule-width);
     transition: fill var(--control-motion-duration) var(--control-motion-easing);
   }
 
   .RadialFan__cell--open path {
-    fill: var(--control-surface-hover);
+    fill: var(--control-surface-active);
   }
 
-  .RadialFan__cell--over path {
-    fill: var(--control-surface-active);
-    stroke: var(--control-accent);
-    stroke-width: var(--control-active-width);
+  // the cell a lift would pick: the accent, as a selected tool
+  .RadialFan__cell--over {
+    color: var(--control-on-selected);
+
+    path {
+      fill: var(--control-selected);
+      stroke: none;
+    }
+
+    .RadialFan__label {
+      fill: var(--control-on-selected);
+    }
   }
 
   // the group under the trace grows into its items

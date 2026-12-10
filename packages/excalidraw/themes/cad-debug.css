@@ -20,6 +20,8 @@
   --canvas-sticky-note-shadow: none;
   --canvas-sticky-note-edge: 1 rgba(32, 38, 46, 0.55);
   --color-selection: #f07114;
+  /* the selected tool: the accent, deep enough for its icon */
+  --control-selected: #a84a0a;
   --element-stroke-color: #20262e;
   --element-background-color: transparent;
   --element-fill-style: solid;
