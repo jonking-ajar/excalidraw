@@ -6,7 +6,14 @@ const { execFileSync, execSync } = require("child_process");
 const ts = require("typescript");
 
 const { compareVersions, plan, readRepository } = require("./next");
-const { REPOSITORY, urlTarball } = require("./packages");
+const {
+  REPOSITORY,
+  RELEASE_TAG,
+  TAG_PREFIX,
+  tagOf,
+  urlTarball,
+  versionOf,
+} = require("./packages");
 
 const ROOT = path.resolve(__dirname, "../..");
 const OUT_DIR = path.join(ROOT, "release");
@@ -14,7 +21,6 @@ const API_DIR = path.join(OUT_DIR, "api");
 
 // The packages draw installs, whose declarations are the public API.
 const CHECKED = ["common", "element", "excalidraw"];
-const RELEASE_TAG = /^v(\d+\.\d+\.\d+)$/;
 const major = (version) => Number(version.split(".")[0]);
 
 // Our own declarations, as opposed to React's or the DOM's: only these are
@@ -245,7 +251,7 @@ const releaseTags = () =>
     .split("\n")
     .map((line) => line.split("refs/tags/")[1])
     .filter((tag) => tag && RELEASE_TAG.test(tag))
-    .map((tag) => tag.slice(1))
+    .map(versionOf)
     .sort(compareVersions);
 
 // Relative names only: Git for Windows' GNU tar reads "D:\..." as a host.
@@ -279,7 +285,7 @@ const install = async (label, version, from) => {
   for (const id of CHECKED) {
     const name = urlTarball(id, version);
     const tarball = path.join(tarballs, name);
-    if (from.startsWith("v")) {
+    if (from.startsWith(TAG_PREFIX)) {
       await download(
         `${REPOSITORY}/releases/download/${from}/${name}`,
         tarball,
@@ -342,7 +348,7 @@ const main = async () => {
     console.info(`No release at or below ${version} to compare with.`);
     return;
   }
-  const before = await install(`base-${base}`, base, `v${base}`);
+  const before = await install(`base-${base}`, base, tagOf(base));
   const after = await install(
     `head-${version}`,
     version,
@@ -363,8 +369,10 @@ const main = async () => {
   });
   const summary = [
     breaks.length === 0
-      ? `Public API: nothing removed or narrowed since v${base}.`
-      : `Public API: ${breaks.length} removal(s) or narrowing(s) since v${base}; this ships as ${target}.`,
+      ? `Public API: nothing removed or narrowed since ${tagOf(base)}.`
+      : `Public API: ${breaks.length} removal(s) or narrowing(s) since ${tagOf(
+          base,
+        )}; this ships as ${target}.`,
     ...breaks.map((line) => `- ${line}`),
   ];
   console.info(summary.join("\n"));
@@ -378,7 +386,9 @@ const main = async () => {
     console.error(
       `::error::The public API lost or narrowed ${
         breaks.length
-      } export(s) or prop(s) since v${base}, but ${target} is not a major bump. Mark the PR title breaking (feat!: ...) or bump to ${
+      } export(s) or prop(s) since ${tagOf(
+        base,
+      )}, but ${target} is not a major bump. Mark the PR title breaking (feat!: ...) or bump to ${
         major(base) + 1
       }.0.0.`,
     );

@@ -1,7 +1,8 @@
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 
-const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
+const { RELEASE_TAG, TAG_PREFIX, versionOf } = require("./packages");
+
 const LEVELS = ["none", "patch", "minor", "major"];
 
 const parseVersion = (version) => version.split(".").map(Number);
@@ -63,7 +64,7 @@ const highestLevel = (commits) =>
       "none",
     );
 
-// lastTag: the highest vX.Y.Z tag. containingTag: a release tag that already
+// lastTag: the highest ajar-vX.Y.Z tag, or none before the first release. containingTag: a release tag that already
 // contains the commit, if any. treeVersion: the packages' version in the
 // commit's tree. commits: what the commit adds since lastTag.
 //
@@ -71,14 +72,33 @@ const highestLevel = (commits) =>
 // version master's manifests already hold. Changes without a bump yield the
 // version that bump PR should set.
 const plan = ({ lastTag, containingTag, treeVersion, commits }) => {
-  const lastVersion = lastTag.slice(1);
   if (containingTag) {
     return {
       release: false,
       reason: `${containingTag} already contains this commit`,
     };
   }
+  if (!lastTag) {
+    return {
+      release: true,
+      version: treeVersion,
+      reason: `no ${TAG_PREFIX}X.Y.Z tag exists yet, so this is the first release`,
+    };
+  }
+  const lastVersion = versionOf(lastTag);
   if (compareVersions(treeVersion, lastVersion) > 0) {
+    // A sync from the parent fork brings its bump commits, and with them the
+    // parent's version. That is never one step from this fork's last release.
+    const steps = ["patch", "minor", "major"].map((level) =>
+      bumpVersion(lastVersion, level),
+    );
+    if (!steps.includes(treeVersion)) {
+      throw new Error(
+        `The manifests are at ${treeVersion}, which is not one step from ${lastTag} (${steps.join(
+          ", ",
+        )}). After a sync from the parent, run node scripts/semver/bump.js ${lastVersion}.`,
+      );
+    }
     return {
       release: true,
       version: treeVersion,
@@ -117,29 +137,28 @@ const releaseTags = (lines) =>
     .split("\n")
     .map((line) => line.trim())
     .filter((tag) => RELEASE_TAG.test(tag))
-    .sort((a, b) => compareVersions(a.slice(1), b.slice(1)));
+    .sort((a, b) => compareVersions(versionOf(a), versionOf(b)));
 
 // Reads what plan needs from the repository at cwd. A tag's commit may be the
 // bump commit a release added on top of master. lastTag..sha still excludes
 // the master commit under it, which is an ancestor of the tag.
 const readRepository = ({ sha, cwd }) => {
-  const tags = releaseTags(git(["tag", "--list", "v*"], cwd));
+  const tags = releaseTags(git(["tag", "--list", `${TAG_PREFIX}*`], cwd));
   const lastTag = tags[tags.length - 1];
-  if (!lastTag) {
-    throw new Error("No vX.Y.Z tag exists, so there is no version to bump.");
-  }
   const containing = releaseTags(
-    git(["tag", "--list", "v*", "--contains", sha], cwd),
+    git(["tag", "--list", `${TAG_PREFIX}*`, "--contains", sha], cwd),
   );
-  const log = git(
-    [
-      "log",
-      "--first-parent",
-      "--format=%H%x1f%s%x1f%b%x1e",
-      `${lastTag}..${sha}`,
-    ],
-    cwd,
-  );
+  const log = lastTag
+    ? git(
+        [
+          "log",
+          "--first-parent",
+          "--format=%H%x1f%s%x1f%b%x1e",
+          `${lastTag}..${sha}`,
+        ],
+        cwd,
+      )
+    : "";
   const commits = log
     .split("\x1e")
     .map((record) => record.replace(/^\n/, ""))
@@ -177,7 +196,9 @@ if (require.main === module) {
     const lines = [
       headline(result),
       "",
-      `Last tag ${repository.lastTag}; packages at ${repository.treeVersion} in ${sha}.`,
+      `Last tag ${repository.lastTag ?? "none"}; packages at ${
+        repository.treeVersion
+      } in ${sha}.`,
       "",
       ...repository.commits.map(
         (commit) =>

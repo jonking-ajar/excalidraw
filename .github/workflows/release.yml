@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "ajar-v[0-9]+.[0-9]+.[0-9]+"
   # auto-release.yml calls this when master's manifests hold a version no tag
   # has released, after a bump PR merges. It tags master's own commit.
   # A tag pushed with GITHUB_TOKEN starts no workflow, so the tag push above
@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       version:
-        description: The version to release, without the v.
+        description: The version to release, without the ajar-v.
         required: true
         type: string
 
@@ -32,11 +32,10 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
-      packages: write
     env:
       CALLED: ${{ inputs.version && 'true' || 'false' }}
       SHA: ${{ inputs.sha || github.sha }}
-      TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+      TAG: ${{ inputs.version && format('ajar-v{0}', inputs.version) || github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,8 +45,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$TAG is not a vX.Y.Z tag."
+          if ! [[ "$TAG" =~ ^ajar-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not an ajar-vX.Y.Z tag."
             exit 1
           fi
           status=$(gh api "repos/$GITHUB_REPOSITORY/compare/master...$SHA" --jq .status)
@@ -74,10 +73,10 @@ jobs:
           fi
           echo "$TAG -> $release_sha${tagged:+ (already tagged by a rerun or by hand)}"
       - uses: ./.github/actions/setup
-      - run: node scripts/semver/pack.js --version="${TAG#v}"
-      - run: node scripts/semver/typecheck-consumer.js --version="${TAG#v}"
-      - run: node scripts/semver/api-surface.js --version="${TAG#v}"
-      - run: node scripts/semver/verify.js --version="${TAG#v}"
+      - run: node scripts/semver/pack.js --version="${TAG#ajar-v}"
+      - run: node scripts/semver/typecheck-consumer.js --version="${TAG#ajar-v}"
+      - run: node scripts/semver/api-surface.js --version="${TAG#ajar-v}"
+      - run: node scripts/semver/verify.js --version="${TAG#ajar-v}"
       # Only after every check passes, so a failed check leaves no tag behind.
       - name: Push the tag
         if: env.CALLED == 'true'
@@ -86,9 +85,6 @@ jobs:
         run: |
           git tag "$TAG" "$RELEASE_SHA"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
-      - env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/semver/publish.js --version="${TAG#v}"
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,4 +98,4 @@ jobs:
             done
           gh release view "$TAG" > /dev/null 2>&1 ||
             gh release create "$TAG" release/*.tgz \
-              --verify-tag --generate-notes --title "${TAG#v}"
+              --verify-tag --generate-notes --title "${TAG#ajar-v}"

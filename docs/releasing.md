@@ -1,18 +1,38 @@
 # Releasing and installing the packages
 
-The fork publishes five packages to GitHub Packages, the npm registry at `https://npm.pkg.github.com`. They share one semver version, starting at 1.0.0.
+This fork, `jonking-ajar/excalidraw`, releases as a git tag plus a GitHub release with five tarballs attached. It does not publish to GitHub Packages. The packages share one semver version.
 
-| Package on GitHub Packages | Source package |
+The fork has its own version line, starting at 1.0.0, under tags named `ajar-vX.Y.Z`. The parent's `vX.Y.Z` tags arrive with every sync and are never releases of this fork. The prefix is defined once, as `TAG_PREFIX` in `scripts/semver/packages.js`, and `release.yml` repeats it.
+
+| Release tarball | Source package |
 | --- | --- |
-| `@redaphid/excalidraw` | `packages/excalidraw` (`@excalidraw/excalidraw`) |
-| `@redaphid/excalidraw-common` | `packages/common` |
-| `@redaphid/excalidraw-element` | `packages/element` |
-| `@redaphid/excalidraw-math` | `packages/math` |
-| `@redaphid/excalidraw-fractional-indexing` | `packages/fractional-indexing` |
+| `excalidraw-excalidraw-X.Y.Z.tgz` | `packages/excalidraw` (`@excalidraw/excalidraw`) |
+| `excalidraw-common-X.Y.Z.tgz` | `packages/common` |
+| `excalidraw-element-X.Y.Z.tgz` | `packages/element` |
+| `excalidraw-math-X.Y.Z.tgz` | `packages/math` |
+| `excalidraw-fractional-indexing-X.Y.Z.tgz` | `packages/fractional-indexing` |
+
+## Install a release
+
+The tarballs are public and need no token. Depend on the main one by URL, under upstream's name, so your imports stay the same:
+
+```json
+{
+  "dependencies": {
+    "@excalidraw/excalidraw": "https://github.com/jonking-ajar/excalidraw/releases/download/ajar-v1.0.0/excalidraw-excalidraw-1.0.0.tgz"
+  }
+}
+```
+
+It bundles its four siblings, so it installs alone. Use npm. Yarn 1 ignores the bundled siblings and looks for them on the public registry, where these versions do not exist.
+
+## GitHub Packages (parent fork only)
+
+The parent, `redaphid/excalidraw`, also publishes to GitHub Packages as `@redaphid/excalidraw` and `@redaphid/excalidraw-<id>`. This fork keeps `publish.js` and rehearses it with `--dry-run`, so it stays mergeable with the parent, but no workflow here runs it for real. The rest of this section describes the parent's packages.
 
 GitHub Packages accepts only the owner's scope, so the published names start with `@redaphid/`. The source keeps upstream's `@excalidraw/*` names, and each published package depends on its siblings through npm aliases, for example `"@excalidraw/common": "npm:@redaphid/excalidraw-common@1.0.0"`.
 
-## Install the packages
+### Install from GitHub Packages
 
 GitHub Packages requires a token for every npm install, public packages included. Use a personal access token (classic) with the `read:packages` scope, or a workflow's `GITHUB_TOKEN` with `packages: read`.
 
@@ -39,11 +59,21 @@ GitHub Packages requires a token for every npm install, public packages included
 
 Types resolve with npm and with pnpm's default layout. Under pnpm `hoist=false`, some declarations inside common and element reach types from packages they do not declare, such as `jotai`, and those turn into `any`.
 
+## Sync from the parent
+
+A merge from `redaphid/excalidraw` brings the parent's bump commits, which set the manifests to the parent's version. Keep this fork's version when you resolve them:
+
+```sh
+node scripts/semver/bump.js <this fork's current version>
+```
+
+`scripts/semver/next.js` enforces this. A release must be one patch, minor or major step from the last `ajar-v` tag, so a parent version left in the manifests fails CI on the sync PR and fails the release run on `master`, with the command above in the error.
+
 ## Cut a release
 
 A release takes three steps: merge the feature, merge a bump PR, and the bump PR's merge releases. `master`'s package manifests always hold the latest release's version, and nothing but a pull request changes them.
 
-1. **Merge the feature.** Each push to `master` runs `.github/workflows/auto-release.yml`. `scripts/semver/next.js` reads the conventional titles of the commits since the highest `vX.Y.Z` tag:
+1. **Merge the feature.** Each push to `master` runs `.github/workflows/auto-release.yml`. `scripts/semver/next.js` reads the conventional titles of the commits since the highest `ajar-vX.Y.Z` tag:
 
    | Titles since the last tag | Next version |
    | --- | --- |
@@ -62,19 +92,19 @@ A release takes three steps: merge the feature, merge a bump PR, and the bump PR
 
    Title it `chore(repo): version the packages 1.11.0`.
 
-3. **The bump PR's merge releases.** Its run finds `master`'s manifests at a version no tag has released, and calls `.github/workflows/release.yml` for that commit. The release builds and checks the tarballs, pushes the tag on `master`'s own commit only after every check passes, then publishes.
+3. **The bump PR's merge releases.** Its run finds `master`'s manifests at a version no tag has released, and calls `.github/workflows/release.yml` for that commit. The release builds and checks the tarballs, pushes the tag on `master`'s own commit only after every check passes, then creates the GitHub release.
 
 A merge that a tag already contains releases nothing, so a tag pushed by hand is never released twice. You may still push the tag on the bump PR's merge commit yourself:
 
 ```sh
-git tag v1.11.0 && git push origin v1.11.0
+git tag ajar-v1.11.0 && git push origin ajar-v1.11.0
 ```
 
 Whichever lands first releases it. The other run finds the tag already on that commit, and carries on idempotently. A tag on any other commit stops the release with an error.
 
 A pull request that changes the release workflows or `scripts/semver/` rehearses the release through `publish.js --dry-run`, at the version `master` holds or should get.
 
-Both paths run `.github/workflows/release.yml`, one release at a time. It builds and packs the packages at the tag's version, refuses to continue if any package is at another version, and checks the tarballs the way a consumer uses them. `scripts/semver/typecheck-consumer.js` typechecks draw's calls against them. `scripts/semver/verify.js` installs the local tarballs into fresh projects, once from the release-asset tarballs and once from the GitHub Packages tarballs, with npm `overrides` pointing their sibling aliases at the local files instead of the registry. Nothing is fetched from GitHub Packages. There, `@excalidraw/excalidraw` has to install alone at the release version and bundle draw's calls and `index.css` with esbuild, under both the `development` and `production` conditions, every file in `themes/index.json` has to import through `./themes/*`, and common, fractional-indexing, math and element each have to load on their own in Node. It then checks each tarball's name, version, registry and sibling aliases, publishes the five packages to GitHub Packages, and creates a GitHub release with the five tarballs attached.
+Both paths run `.github/workflows/release.yml`, one release at a time. It builds and packs the packages at the tag's version, refuses to continue if any package is at another version, and checks the tarballs the way a consumer uses them. `scripts/semver/typecheck-consumer.js` typechecks draw's calls against them. `scripts/semver/verify.js` installs the local tarballs into fresh projects, once from the release-asset tarballs and once from the GitHub Packages tarballs, with npm `overrides` pointing their sibling aliases at the local files instead of the registry. Nothing is fetched from GitHub Packages. There, `@excalidraw/excalidraw` has to install alone at the release version and bundle draw's calls and `index.css` with esbuild, under both the `development` and `production` conditions, every file in `themes/index.json` has to import through `./themes/*`, and common, fractional-indexing, math and element each have to load on their own in Node. It then creates a GitHub release with the five tarballs attached.
 
 If a run fails, rerun it. It skips the packages that are already published.
 
@@ -92,5 +122,5 @@ The packages take the repository's public visibility. A tag that is not on `mast
 The release tarballs install from their URL with no token:
 
 ```json
-"@excalidraw/excalidraw": "https://github.com/redaphid/excalidraw/releases/download/v1.0.0/excalidraw-excalidraw-1.0.0.tgz"
+"@excalidraw/excalidraw": "https://github.com/jonking-ajar/excalidraw/releases/download/ajar-v1.0.0/excalidraw-excalidraw-1.0.0.tgz"
 ```
