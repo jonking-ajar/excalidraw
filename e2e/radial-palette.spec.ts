@@ -535,7 +535,7 @@ test("every colour a finger can pick owns a 44px run each way, and nothing else'
   await expect(page.getByTestId("radial-palette")).toBeVisible();
   const ring = await ringCenter(page);
   const scale =
-    (await page.getByTestId("radial-palette").boundingBox())!.width / 316;
+    (await page.getByTestId("radial-palette").boundingBox())!.width / 324;
   const ids = await page
     .locator('[data-testid^="radial-color-"]:not([aria-disabled="true"])')
     .evaluateAll((elements) =>
@@ -588,7 +588,7 @@ test("every colour a finger can pick owns a 44px run each way, and nothing else'
       underChip(radius, across) ? "radial-palette-equipped" : id;
 
     // out through the swatch: 44px of it, from the ring's colour band out
-    for (let radius = 126; radius <= 170; radius += 4) {
+    for (let radius = 130; radius <= 174; radius += 4) {
       expect(`${id} at ${radius}: ${await owner(radius, 0)}`).toBe(
         `${id} at ${radius}: ${want(radius, 0)}`,
       );
@@ -600,11 +600,11 @@ test("every colour a finger can pick owns a 44px run each way, and nothing else'
       );
     }
     // a finger nearer this swatch than its neighbours never picks one of them
-    const step = await owner(141, 14);
-    const back = await owner(141, -14);
-    expect([step, back]).toEqual([want(141, 14), want(141, -14)]);
+    const step = await owner(145, 14);
+    const back = await owner(145, -14);
+    expect([step, back]).toEqual([want(145, 14), want(145, -14)]);
     // and the pen band just inside keeps its own pixels
-    expect(await owner(118, 0)).not.toMatch(/^radial-color-/);
+    expect(await owner(122, 0)).not.toMatch(/^radial-color-/);
   }
 });
 

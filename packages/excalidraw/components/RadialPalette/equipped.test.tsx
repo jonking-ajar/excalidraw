@@ -82,6 +82,24 @@ describe("the equipped chip's spot", () => {
     );
   });
 
+  it("goes one orbit out when every spot on the rim is taken", () => {
+    const center = { x: 200, y: 400 };
+    const rim = 22;
+    const reach = rim + 4 + CHIP_RADIUS;
+    // a slot on every 15 degrees of the rim
+    const taken = Array.from({ length: 24 }, (_, i) => ({
+      x: center.x + reach * Math.cos((i * 15 * Math.PI) / 180),
+      y: center.y + reach * Math.sin((i * 15 * Math.PI) / 180),
+      radius: 22,
+    }));
+    const spot = chipSpot(center, rim, screen, undefined, taken);
+    for (const other of taken) {
+      expect(
+        Math.hypot(spot.x - other.x, spot.y - other.y),
+      ).toBeGreaterThanOrEqual(CHIP_RADIUS + other.radius);
+    }
+  });
+
   it("stays clear of the host's bars", () => {
     // the puck against the right side, just under a 64px top bar
     const center = { x: 400 - 38, y: 105 };

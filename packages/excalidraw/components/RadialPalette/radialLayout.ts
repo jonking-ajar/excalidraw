@@ -10,10 +10,17 @@ export type Sector = Readonly<{ start: number; end: number }>;
 /** an arc whose value runs from 0 at `from` to 1 at `to` */
 export type Slider = Readonly<{ from: number; to: number }>;
 
-export const HUB_RADIUS = 30;
-export const TOOLS_BAND: Band = { inner: 32, outer: 74 };
-export const MIDDLE_BAND: Band = { inner: 76, outer: 122 };
-export const OUTER_BAND: Band = { inner: 124, outer: 158 };
+/**
+ * A tool's slice is as tall as its band is thick, and at 42 the slices at
+ * the top, bottom and sides came out under a thumb's 44px on a phone. The
+ * tools take 49 and reach 79, where a slice's outer edge runs 44 across; the
+ * hub keeps 56 across, the pens 45 and the colours 34, so the ring grows
+ * from 158 to 162, which still fits a 344px Fold shut at full size.
+ */
+export const HUB_RADIUS = 28;
+export const TOOLS_BAND: Band = { inner: 30, outer: 79 };
+export const MIDDLE_BAND: Band = { inner: 81, outer: 126 };
+export const OUTER_BAND: Band = { inner: 128, outer: 162 };
 export const RING_RADIUS = OUTER_BAND.outer;
 
 /** the top half, left to right */
@@ -27,7 +34,7 @@ export const OPACITY_SLIDER: Slider = { from: 84, to: 6 };
 /** below this the ring would be too small to hit; it overflows instead */
 export const MIN_RING_SCALE = 0.6;
 
-/** how far a colour's target reaches at most, past the ring's edge at 158 */
+/** how far a colour's target reaches at most, past the ring's edge at 162 */
 export const SWATCH_REACH = 210;
 
 /**
@@ -254,22 +261,31 @@ export const placeRing = (
 
 /** the most suggestions a host can put round the ring */
 export const MAX_SLOTS = 6;
-/** a suggested slot's side, in palette units: a thumb wide at full size */
-export const SLOT_SIZE = 40;
+/** a suggested slot's side, in palette units: a thumb's 44px at full size */
+export const SLOT_SIZE = 44;
 /** how far a slot's center sits from the ring's: just outside it */
 export const SLOT_RADIUS = RING_RADIUS + SLOT_SIZE / 2 + 8;
 /** the angle between two neighbouring slots' centers */
 const SLOT_STEP = 26;
+/** the angles tried, widest first, when the slots' arc does not fit: the
+ * last keeps 4 units between neighbours, so the slots close up round the
+ * outside of the ring on a narrow phone rather than being pulled in over it */
+const SLOT_STEPS = [
+  SLOT_STEP,
+  22,
+  18,
+  Math.ceil((2 * Math.asin((SLOT_SIZE + 4) / 2 / SLOT_RADIUS) * 180) / Math.PI),
+];
 
 /**
  * Where each of `count` suggested slots sits round the outside of the ring,
  * as a center in palette units: an arc centered on `toward` degrees, the top
- * by default.
+ * by default, `step` degrees between neighbours.
  */
-export const slotCenters = (count: number, toward = 270) => {
+export const slotCenters = (count: number, toward = 270, step = SLOT_STEP) => {
   const shown = Math.min(count, MAX_SLOTS);
   return Array.from({ length: shown }, (_, index) =>
-    polar(SLOT_RADIUS, toward + (index - (shown - 1) / 2) * SLOT_STEP),
+    polar(SLOT_RADIUS, toward + (index - (shown - 1) / 2) * step),
   );
 };
 
@@ -297,8 +313,9 @@ export const SLOT_INSET = { x: 8, y: 48 };
  * Where `count` slots sit round a ring placed at `ring` (its center and
  * scale, in editor terms) inside `bounds`, in palette units: the arc
  * `slotsToward` picks, else the nearest turn of it whose every slot lies
- * inside the editor clear of `inset`, else that arc with each slot pulled
- * inside, so no slot is ever off screen.
+ * inside the editor clear of `inset`, else the same with the slots closer
+ * together, else that arc with each slot pulled inside, so no slot is ever
+ * off screen.
  */
 export const placeSlots = (
   count: number,
@@ -314,11 +331,13 @@ export const placeSlots = (
     return ex >= left && ex <= right && ey >= top && ey <= bottom;
   };
   const toward = slotsToward(ring, bounds);
-  for (let turn = 0; turn <= 180; turn += 10) {
-    for (const way of turn ? [turn, -turn] : [0]) {
-      const centers = slotCenters(count, toward + way);
-      if (centers.every(inside)) {
-        return centers;
+  for (const step of SLOT_STEPS) {
+    for (let turn = 0; turn <= 180; turn += 10) {
+      for (const way of turn ? [turn, -turn] : [0]) {
+        const centers = slotCenters(count, toward + way, step);
+        if (centers.every(inside)) {
+          return centers;
+        }
       }
     }
   }

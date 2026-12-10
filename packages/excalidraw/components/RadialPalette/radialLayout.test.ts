@@ -32,6 +32,20 @@ const middleOf = (band: { inner: number; outer: number }) =>
   (band.inner + band.outer) / 2;
 
 describe("radialLayout", () => {
+  it("makes every tool's slice a thumb's 44px each way at full size", () => {
+    // eleven tools, as the palette shows them
+    const { tools } = getRingLayout({ tools: 11, pens: 6, colors: 12 });
+    const across = (sector: { start: number; end: number }) =>
+      2 *
+      TOOLS_BAND.outer *
+      Math.sin((((sector.end - sector.start) / 2) * Math.PI) / 180);
+    expect(TOOLS_BAND.outer - TOOLS_BAND.inner).toBeGreaterThanOrEqual(44);
+    tools.forEach((sector) =>
+      expect(across(sector)).toBeGreaterThanOrEqual(44),
+    );
+    expect(HUB_RADIUS * 2).toBeGreaterThanOrEqual(44);
+  });
+
   let layout: RingLayout;
 
   beforeEach(() => {
@@ -322,6 +336,34 @@ describe("placeSlots", () => {
         );
       });
       expect(off).toEqual([]);
+    });
+  });
+
+  describe.each([
+    ["an iPhone SE", { width: 375, height: 667 }],
+    ["a folded Galaxy Fold", { width: 344, height: 882 }],
+  ])("on %s, with the ring opened from the puck", (_, screen) => {
+    const ring = placeRing(
+      { x: screen.width - 40, y: screen.height - 60 },
+      screen,
+      8,
+    );
+    const centers = placeSlots(6, ring, screen);
+
+    it("keeps every slot round the outside of the ring, off its colours", () => {
+      const inside = centers.filter(
+        ({ x, y }) => Math.hypot(x, y) < RING_RADIUS + SLOT_SIZE / 2,
+      );
+      expect(inside).toEqual([]);
+    });
+
+    it("keeps the slots from overlapping one another", () => {
+      const overlapping = centers.filter((a, i) =>
+        centers.some(
+          (b, j) => i !== j && Math.hypot(a.x - b.x, a.y - b.y) < SLOT_SIZE,
+        ),
+      );
+      expect(overlapping).toEqual([]);
     });
   });
 });

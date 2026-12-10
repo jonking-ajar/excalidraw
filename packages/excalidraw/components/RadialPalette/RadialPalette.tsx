@@ -1703,15 +1703,28 @@ const Ring = ({
         {equipped &&
           (() => {
             // on the ring's rim, in the ring's own box, clear of the slots
-            const taken = slots.length
-              ? placeSlots(slots.length, place, { width, height }).map(
-                  ({ x, y }) => ({
-                    x: place.x + x * place.scale,
-                    y: place.y + y * place.scale,
-                    radius: (SLOT_SIZE * place.scale) / 2,
-                  }),
-                )
-              : [];
+            // and of the colours, whose targets run on past the rim: a chip
+            // there sat over a swatch and took its taps on a phone
+            const reach = swatchBand(layout.colors).outer - RING_RADIUS;
+            const taken = [
+              ...(slots.length
+                ? placeSlots(slots.length, place, { width, height }).map(
+                    ({ x, y }) => ({
+                      x: place.x + x * place.scale,
+                      y: place.y + y * place.scale,
+                      radius: (SLOT_SIZE * place.scale) / 2,
+                    }),
+                  )
+                : []),
+              ...layout.colors.map((sector) => {
+                const { x, y } = polar(RING_RADIUS, sectorMiddle(sector));
+                return {
+                  x: place.x + x * place.scale,
+                  y: place.y + y * place.scale,
+                  radius: reach * place.scale,
+                };
+              }),
+            ];
             const spot = chipSpot(
               place,
               size / 2,

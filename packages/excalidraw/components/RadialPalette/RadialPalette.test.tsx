@@ -649,8 +649,8 @@ describe("RadialPalette", () => {
         it("holds the opposite corner where it was, as a frame does", () => {
           const { left, top } = ringBox();
           expect({ left: Math.round(left), top: Math.round(top) }).toEqual({
-            left: 242,
-            top: 142,
+            left: 238,
+            top: 138,
           });
         });
       });
