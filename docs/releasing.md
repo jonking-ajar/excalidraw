@@ -122,5 +122,5 @@ The packages take the repository's public visibility. A tag that is not on `mast
 The release tarballs install from their URL with no token:
 
 ```json
-"@excalidraw/excalidraw": "https://github.com/redaphid/excalidraw/releases/download/v1.0.0/excalidraw-excalidraw-1.0.0.tgz"
+"@excalidraw/excalidraw": "https://github.com/jonking-ajar/excalidraw/releases/download/ajar-v1.0.0/excalidraw-excalidraw-1.0.0.tgz"
 ```
