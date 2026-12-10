@@ -342,7 +342,7 @@ The radial palette, its puck, the equipped-tool chip, the corner fans and a host
 | `--control-ink`, `--control-ink-disabled`, `--control-text` | icons, disabled icons, labels | the icon and text colors |
 | `--control-mark-1` to `-3`, `--control-note` | marks that tell kinds apart, a sticky note glyph | Excalidraw's green, orange and blue, its yellow note |
 
-The generator deepens the selected fill until its icon reads at 4.5:1 on it, and sets the highlight to `transparent` for a theme with a hard shadow or a bold border. In a hand-written theme whose accent is too pale for the panel, set `--control-selected` to a deeper shade of it: the icon takes the surface color, which needs 3:1 on the fill.
+The generator deepens the selected fill until its icon reads at 4.5:1 on it, and sets the highlight to `transparent` for a theme with a hard shadow or a bold border. In a hand-written theme whose accent is under 3:1 on the panel, set `--control-accent` to a deeper shade of it. The rings and the selected fill follow it, and the icon on the fill takes the surface color.
 
 `--color-primary-light` is also the background of the help dialog's keycaps, whose text inherits `--text-primary-color`. A theme that makes it a strong selection color sets `:scope .HelpDialog__key { color: … }` too.
 

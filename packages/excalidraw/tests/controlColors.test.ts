@@ -73,7 +73,8 @@ const controls = (css: string) => {
   );
   const selected = opaque(resolve("--control-selected"), surface);
   return {
-    accent: opaque(resolve("--color-selection"), surface),
+    themeAccent: opaque(resolve("--color-selection"), surface),
+    accent: opaque(resolve("--control-accent"), surface),
     surface,
     selected,
     onSelected: opaque(resolve("--control-on-selected"), selected),
@@ -105,9 +106,16 @@ describe("the palette controls under every sample theme", () => {
   }));
 
   it.each(themes)("fills $name's selected tool with its accent", ({ css }) => {
-    const { accent, selected } = controls(css);
+    const { themeAccent, selected } = controls(css);
     // the accent itself, or deepened a little so its icon reads
-    expect(contrastRatio(selected, accent)).toBeLessThanOrEqual(2.2);
+    expect(contrastRatio(selected, themeAccent)).toBeLessThanOrEqual(2.2);
+  });
+
+  // focus outlines, the slider's value, the open group, the current colour
+  it.each(themes)("rings $name's controls in its accent at 3:1", ({ css }) => {
+    const { themeAccent, accent, surface } = controls(css);
+    expect(contrastRatio(accent, surface)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(accent, themeAccent)).toBeLessThanOrEqual(2.2);
   });
 
   it.each(themes)(
