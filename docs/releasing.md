@@ -2,6 +2,8 @@
 
 This fork, `jonking-ajar/excalidraw`, releases as a git tag plus a GitHub release with five tarballs attached. It does not publish to GitHub Packages. The packages share one semver version.
 
+The fork has its own version line, starting at 1.0.0, under tags named `ajar-vX.Y.Z`. The parent's `vX.Y.Z` tags arrive with every sync and are never releases of this fork. The prefix is defined once, as `TAG_PREFIX` in `scripts/semver/packages.js`, and `release.yml` repeats it.
+
 | Release tarball | Source package |
 | --- | --- |
 | `excalidraw-excalidraw-X.Y.Z.tgz` | `packages/excalidraw` (`@excalidraw/excalidraw`) |
@@ -17,7 +19,7 @@ The tarballs are public and need no token. Depend on the main one by URL, under 
 ```json
 {
   "dependencies": {
-    "@excalidraw/excalidraw": "https://github.com/jonking-ajar/excalidraw/releases/download/v2.7.0/excalidraw-excalidraw-2.7.0.tgz"
+    "@excalidraw/excalidraw": "https://github.com/jonking-ajar/excalidraw/releases/download/ajar-v1.0.0/excalidraw-excalidraw-1.0.0.tgz"
   }
 }
 ```
@@ -57,11 +59,21 @@ GitHub Packages requires a token for every npm install, public packages included
 
 Types resolve with npm and with pnpm's default layout. Under pnpm `hoist=false`, some declarations inside common and element reach types from packages they do not declare, such as `jotai`, and those turn into `any`.
 
+## Sync from the parent
+
+A merge from `redaphid/excalidraw` brings the parent's bump commits, which set the manifests to the parent's version. Keep this fork's version when you resolve them:
+
+```sh
+node scripts/semver/bump.js <this fork's current version>
+```
+
+A parent version left in the manifests is higher than this fork's last tag, so the next push to `master` would release it as `ajar-v<parent version>`.
+
 ## Cut a release
 
 A release takes three steps: merge the feature, merge a bump PR, and the bump PR's merge releases. `master`'s package manifests always hold the latest release's version, and nothing but a pull request changes them.
 
-1. **Merge the feature.** Each push to `master` runs `.github/workflows/auto-release.yml`. `scripts/semver/next.js` reads the conventional titles of the commits since the highest `vX.Y.Z` tag:
+1. **Merge the feature.** Each push to `master` runs `.github/workflows/auto-release.yml`. `scripts/semver/next.js` reads the conventional titles of the commits since the highest `ajar-vX.Y.Z` tag:
 
    | Titles since the last tag | Next version |
    | --- | --- |
@@ -85,7 +97,7 @@ A release takes three steps: merge the feature, merge a bump PR, and the bump PR
 A merge that a tag already contains releases nothing, so a tag pushed by hand is never released twice. You may still push the tag on the bump PR's merge commit yourself:
 
 ```sh
-git tag v1.11.0 && git push origin v1.11.0
+git tag ajar-v1.11.0 && git push origin ajar-v1.11.0
 ```
 
 Whichever lands first releases it. The other run finds the tag already on that commit, and carries on idempotently. A tag on any other commit stops the release with an error.

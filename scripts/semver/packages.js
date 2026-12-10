@@ -17,6 +17,13 @@ const PUBLISH_ORDER = [
 const GITHUB_REGISTRY = "https://npm.pkg.github.com";
 const REPOSITORY = "https://github.com/jonking-ajar/excalidraw";
 
+// This fork's own release line. redaphid's vX.Y.Z tags arrive with every
+// sync from the parent and are never releases of this fork.
+const TAG_PREFIX = "ajar-v";
+const RELEASE_TAG = /^ajar-v(\d+\.\d+\.\d+)$/;
+const tagOf = (version) => `${TAG_PREFIX}${version}`;
+const versionOf = (tag) => tag.slice(TAG_PREFIX.length);
+
 const sourceName = (id) => `@excalidraw/${id}`;
 
 // GitHub Packages only accepts the owner's scope.
@@ -141,6 +148,10 @@ module.exports = {
   packedFilename,
   PUBLISH_ORDER,
   REPOSITORY,
+  RELEASE_TAG,
+  TAG_PREFIX,
+  tagOf,
+  versionOf,
   registryManifest,
   registryName,
   registryTarball,

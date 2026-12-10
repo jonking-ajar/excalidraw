@@ -13,7 +13,7 @@ const titles = (...subjects: string[]): Commit[] =>
   subjects.map((subject) => ({ subject, body: "" }));
 
 const next = (commits: Commit[], treeVersion = "1.10.0") =>
-  plan({ lastTag: "v1.10.0", treeVersion, commits });
+  plan({ lastTag: "ajar-v1.10.0", treeVersion, commits });
 
 describe("releaseLevel", () => {
   it.each([
@@ -105,8 +105,8 @@ describe("plan", () => {
 
   it("does not release a commit a tag already contains", () => {
     const result = plan({
-      lastTag: "v1.10.1",
-      containingTag: "v1.10.1",
+      lastTag: "ajar-v1.10.1",
+      containingTag: "ajar-v1.10.1",
       treeVersion: "1.10.1",
       commits: titles("fix(element): x (#1)"),
     });
@@ -161,14 +161,14 @@ describe("readRepository", { timeout: 30_000 }, () => {
 
   it("goes feature, then bump PR, then release, then counts from the tag", () => {
     commit("chore(repo): start", "1.0.0");
-    git("tag", "v1.0.0");
+    git("tag", "ajar-v1.0.0");
     const fix = commit("fix(element): x (#1)");
     expect(planAt(fix)).toMatchObject({ release: false, pending: "1.0.1" });
 
     const bumped = commit("chore(repo): version the packages 1.0.1", "1.0.1");
     expect(planAt(bumped)).toMatchObject({ release: true, version: "1.0.1" });
 
-    git("tag", "v1.0.1", bumped);
+    git("tag", "ajar-v1.0.1", bumped);
     expect(planAt(bumped)).toMatchObject({ release: false });
 
     const feature = commit("feat(editor): y (#2)", "1.0.1");
@@ -176,11 +176,24 @@ describe("readRepository", { timeout: 30_000 }, () => {
     expect(readRepository({ sha: feature, cwd: dir }).commits).toHaveLength(1);
   });
 
+  it("releases the manifests' version first when the fork has no tag of its own", () => {
+    const start = commit("chore(repo): version the packages 1.0.0", "1.0.0");
+    expect(planAt(start)).toMatchObject({ release: true, version: "1.0.0" });
+  });
+
+  it("ignores the parent fork's vX.Y.Z tags", () => {
+    commit("chore(repo): start", "1.0.0");
+    git("tag", "ajar-v1.0.0");
+    git("tag", "v2.7.0");
+    const fix = commit("fix(element): x (#1)");
+    expect(planAt(fix)).toMatchObject({ release: false, pending: "1.0.1" });
+  });
+
   it("does not release a commit under a tag other than the highest", () => {
     commit("chore(repo): start", "1.0.0");
-    git("tag", "v1.1.0");
+    git("tag", "ajar-v1.1.0");
     const fix = commit("fix(element): x (#1)");
-    git("tag", "v1.0.1");
+    git("tag", "ajar-v1.0.1");
     const result = planAt(fix);
     expect(result).toMatchObject({ release: false });
     expect(result.pending).toBeUndefined();
@@ -188,9 +201,9 @@ describe("readRepository", { timeout: 30_000 }, () => {
 
   it("reads the highest tag by semver, not by name", () => {
     commit("chore(repo): start", "1.9.0");
-    git("tag", "v1.9.0");
-    git("tag", "v1.10.0");
-    git("tag", "v1.10.0-rc.1");
+    git("tag", "ajar-v1.9.0");
+    git("tag", "ajar-v1.10.0");
+    git("tag", "ajar-v1.10.0-rc.1");
     const fix = commit("fix(element): x (#1)", "1.10.0");
     expect(planAt(fix)).toMatchObject({ pending: "1.10.1" });
   });

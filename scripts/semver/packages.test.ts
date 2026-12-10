@@ -1,9 +1,15 @@
+import fs from "fs";
 import { createRequire } from "module";
+import path from "path";
 
 const require = createRequire(import.meta.url);
 const {
   declarationTarget,
   GITHUB_REGISTRY,
+  RELEASE_TAG,
+  TAG_PREFIX,
+  tagOf,
+  versionOf,
   packedFilename,
   registryManifest,
   siblingClosure,
@@ -226,5 +232,24 @@ describe("packedFilename", () => {
     expect(packedFilename({ "@excalidraw/common": tarball })).toBe(
       "excalidraw-common-1.18.0.tgz",
     );
+  });
+});
+
+describe("release tags", () => {
+  it("round-trips a version through this fork's tag", () => {
+    expect(tagOf("1.2.3")).toBe("ajar-v1.2.3");
+    expect(versionOf("ajar-v1.2.3")).toBe("1.2.3");
+    expect(RELEASE_TAG.test("ajar-v1.2.3")).toBe(true);
+    expect(RELEASE_TAG.test("v1.2.3")).toBe(false);
+  });
+
+  it("is the prefix release.yml triggers on and strips", () => {
+    const workflow = fs.readFileSync(
+      path.resolve(__dirname, "../../.github/workflows/release.yml"),
+      "utf-8",
+    );
+    expect(workflow).toContain(`- "${TAG_PREFIX}[0-9]+.[0-9]+.[0-9]+"`);
+    expect(workflow).toContain(`format('${TAG_PREFIX}{0}', inputs.version)`);
+    expect(workflow).not.toContain("${TAG#v}");
   });
 });

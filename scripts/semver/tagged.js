@@ -34,7 +34,7 @@ if (require.main === module) {
   const repository = process.env.GITHUB_REPOSITORY;
   if (!tag || !repository) {
     console.error(
-      "Usage: GITHUB_REPOSITORY=<owner/repo> node scripts/semver/tagged.js --tag=v1.0.0",
+      "Usage: GITHUB_REPOSITORY=<owner/repo> node scripts/semver/tagged.js --tag=ajar-v1.0.0",
     );
     process.exit(1);
   }
