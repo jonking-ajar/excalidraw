@@ -250,6 +250,6 @@ describe("release tags", () => {
     );
     expect(workflow).toContain(`- "${TAG_PREFIX}[0-9]+.[0-9]+.[0-9]+"`);
     expect(workflow).toContain(`format('${TAG_PREFIX}{0}', inputs.version)`);
-    expect(workflow).not.toContain("${TAG#v}");
+    expect(workflow).not.toContain("TAG#v}");
   });
 });

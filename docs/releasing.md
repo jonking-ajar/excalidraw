@@ -67,7 +67,7 @@ A merge from `redaphid/excalidraw` brings the parent's bump commits, which set t
 node scripts/semver/bump.js <this fork's current version>
 ```
 
-A parent version left in the manifests is higher than this fork's last tag, so the next push to `master` would release it as `ajar-v<parent version>`.
+`scripts/semver/next.js` enforces this. A release must be one patch, minor or major step from the last `ajar-v` tag, so a parent version left in the manifests fails CI on the sync PR and fails the release run on `master`, with the command above in the error.
 
 ## Cut a release
 

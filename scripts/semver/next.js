@@ -87,6 +87,18 @@ const plan = ({ lastTag, containingTag, treeVersion, commits }) => {
   }
   const lastVersion = versionOf(lastTag);
   if (compareVersions(treeVersion, lastVersion) > 0) {
+    // A sync from the parent fork brings its bump commits, and with them the
+    // parent's version. That is never one step from this fork's last release.
+    const steps = ["patch", "minor", "major"].map((level) =>
+      bumpVersion(lastVersion, level),
+    );
+    if (!steps.includes(treeVersion)) {
+      throw new Error(
+        `The manifests are at ${treeVersion}, which is not one step from ${lastTag} (${steps.join(
+          ", ",
+        )}). After a sync from the parent, run node scripts/semver/bump.js ${lastVersion}.`,
+      );
+    }
     return {
       release: true,
       version: treeVersion,

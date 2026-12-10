@@ -189,6 +189,15 @@ describe("readRepository", { timeout: 30_000 }, () => {
     expect(planAt(fix)).toMatchObject({ release: false, pending: "1.0.1" });
   });
 
+  it("refuses the parent fork's version left in the manifests by a sync", () => {
+    commit("chore(repo): start", "1.0.0");
+    git("tag", "ajar-v1.0.0");
+    const synced = commit("chore(repo): version the packages 2.8.0", "2.8.0");
+    expect(() => planAt(synced)).toThrow(
+      /2\.8\.0, which is not one step from ajar-v1\.0\.0.*bump\.js 1\.0\.0/,
+    );
+  });
+
   it("does not release a commit under a tag other than the highest", () => {
     commit("chore(repo): start", "1.0.0");
     git("tag", "ajar-v1.1.0");
