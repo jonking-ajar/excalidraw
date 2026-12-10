@@ -10,10 +10,17 @@ export type Sector = Readonly<{ start: number; end: number }>;
 /** an arc whose value runs from 0 at `from` to 1 at `to` */
 export type Slider = Readonly<{ from: number; to: number }>;
 
-export const HUB_RADIUS = 30;
-export const TOOLS_BAND: Band = { inner: 32, outer: 74 };
-export const MIDDLE_BAND: Band = { inner: 76, outer: 122 };
-export const OUTER_BAND: Band = { inner: 124, outer: 158 };
+/**
+ * A tool's slice is as tall as its band is thick, and at 42 the slices at
+ * the top, bottom and sides came out under a thumb's 44px on a phone. The
+ * tools take 49 and reach 79, where a slice's outer edge runs 44 across; the
+ * hub keeps 56 across, the pens 45 and the colours 34, so the ring grows
+ * from 158 to 162, which still fits a 344px Fold shut at full size.
+ */
+export const HUB_RADIUS = 28;
+export const TOOLS_BAND: Band = { inner: 30, outer: 79 };
+export const MIDDLE_BAND: Band = { inner: 81, outer: 126 };
+export const OUTER_BAND: Band = { inner: 128, outer: 162 };
 export const RING_RADIUS = OUTER_BAND.outer;
 
 /** the top half, left to right */
@@ -27,7 +34,7 @@ export const OPACITY_SLIDER: Slider = { from: 84, to: 6 };
 /** below this the ring would be too small to hit; it overflows instead */
 export const MIN_RING_SCALE = 0.6;
 
-/** how far a colour's target reaches at most, past the ring's edge at 158 */
+/** how far a colour's target reaches at most, past the ring's edge at 162 */
 export const SWATCH_REACH = 210;
 
 /**

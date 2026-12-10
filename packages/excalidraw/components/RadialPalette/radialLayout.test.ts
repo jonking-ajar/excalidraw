@@ -32,6 +32,20 @@ const middleOf = (band: { inner: number; outer: number }) =>
   (band.inner + band.outer) / 2;
 
 describe("radialLayout", () => {
+  it("makes every tool's slice a thumb's 44px each way at full size", () => {
+    // eleven tools, as the palette shows them
+    const { tools } = getRingLayout({ tools: 11, pens: 6, colors: 12 });
+    const across = (sector: { start: number; end: number }) =>
+      2 *
+      TOOLS_BAND.outer *
+      Math.sin((((sector.end - sector.start) / 2) * Math.PI) / 180);
+    expect(TOOLS_BAND.outer - TOOLS_BAND.inner).toBeGreaterThanOrEqual(44);
+    tools.forEach((sector) =>
+      expect(across(sector)).toBeGreaterThanOrEqual(44),
+    );
+    expect(HUB_RADIUS * 2).toBeGreaterThanOrEqual(44);
+  });
+
   let layout: RingLayout;
 
   beforeEach(() => {
