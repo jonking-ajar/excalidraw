@@ -32,7 +32,6 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
-      packages: write
     env:
       CALLED: ${{ inputs.version && 'true' || 'false' }}
       SHA: ${{ inputs.sha || github.sha }}
@@ -86,9 +85,6 @@ jobs:
         run: |
           git tag "$TAG" "$RELEASE_SHA"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
-      - env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/semver/publish.js --version="${TAG#v}"
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

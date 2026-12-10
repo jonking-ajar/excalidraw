@@ -111,7 +111,7 @@ describe("registryManifest", () => {
       publishConfig: { registry: GITHUB_REGISTRY },
       repository: {
         type: "git",
-        url: "git+https://github.com/redaphid/excalidraw.git",
+        url: "git+https://github.com/jonking-ajar/excalidraw.git",
         directory: "packages/element",
       },
     });

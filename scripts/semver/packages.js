@@ -15,7 +15,7 @@ const PUBLISH_ORDER = [
 ];
 
 const GITHUB_REGISTRY = "https://npm.pkg.github.com";
-const REPOSITORY = "https://github.com/redaphid/excalidraw";
+const REPOSITORY = "https://github.com/jonking-ajar/excalidraw";
 
 const sourceName = (id) => `@excalidraw/${id}`;
 
