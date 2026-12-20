@@ -239,6 +239,7 @@ import {
   bindOrUnbindBindingElement,
   mutateElement,
   getElementBounds,
+  getBoundsOfAppendedPoints,
   doBoundsIntersect,
   isPointInElement,
   getSnapOutlineMidPoint,
@@ -8116,9 +8117,33 @@ ${css}
     }
   }
 
+  /**
+   * A mouse press focuses the editor through the browser's own mousedown;
+   * a finger that draws never gets that mousedown, so focus stays on
+   * `<body>` and a hardware keyboard's Ctrl+Z misses the editor (#310).
+   * Leaves focus alone when it is already inside the editor (e.g. the text
+   * editor) or the press lands on an editable field, so no soft keyboard
+   * opens and no text editor loses its caret.
+   */
+  private focusContainerOnTouch = (event: React.PointerEvent<HTMLElement>) => {
+    const container = this.excalidrawContainerRef.current;
+    const activeElement = this.ownerDocument.activeElement;
+    if (
+      !container ||
+      (activeElement && container.contains(activeElement)) ||
+      isWritableElement(event.target)
+    ) {
+      return;
+    }
+    container.focus({ preventScroll: true });
+  };
+
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
+    if (event.pointerType === "touch") {
+      this.focusContainerOnTouch(event);
+    }
     if (
       event.pointerType === "touch" &&
       this.twoFingerDoubleTap.down(
@@ -10893,12 +10918,21 @@ ${css}
             const pressures = newElement.simulatePressure
               ? newElement.pressures
               : [...newElement.pressures, event.pressure];
+            const nextPoints = [...points, pointFrom<LocalPoint>(dx, dy)];
+            // extends the last move's bounds by the one new point instead of
+            // rescanning the whole stroke
+            const [minX, minY, maxX, maxY] = getBoundsOfAppendedPoints(
+              points,
+              nextPoints,
+            );
 
             this.scene.mutateElement(
               newElement,
               {
-                points: [...points, pointFrom<LocalPoint>(dx, dy)],
+                points: nextPoints,
                 pressures,
+                width: maxX - minX,
+                height: maxY - minY,
               },
               {
                 informMutation: false,
