@@ -81,10 +81,17 @@ export type ThemeSpec = {
   };
   frame: {
     width: number;
-    /** absent: 0.2 on a light canvas, 0.35 on a dark one */
+    /** the outline's color, as displayed; absent: the element ink */
+    color?: string;
+    /** absent: opaque with a `color`, else 0.2 on a light canvas and 0.35 on
+     * a dark one */
     alpha?: number;
     radius: number;
     nameSize: number;
+    /** as displayed; absent: a quiet mix of the ink and the canvas */
+    nameColor?: string;
+    /** a CSS fallback list; absent: the UI font */
+    nameFont?: string[];
   };
   note: {
     /** displayed colors, the default paper first; empty: the palette's washes */
@@ -399,6 +406,9 @@ const PROFILE_TYPES: Readonly<Record<string, string>> = {
   "frame.alpha": "number",
   "frame.radius": "dimension",
   "frame.nameSize": "dimension",
+  "frame.color": "color",
+  "frame.nameColor": "color",
+  "frame.nameFont": "fontFamily",
 };
 
 /** the `$type` the profile gives a token path, if it reads one there */
@@ -756,6 +766,15 @@ export const readThemeTokens = (
   const active = ifPresent("color.active", "color", readColor);
   const gridColor = ifPresent("color.grid", "color", readColor) ?? ink.value;
   const noteInk = ifPresent("color.noteInk", "color", readColor);
+  // read before the palette too, so they are not taken for element colors
+  const frameColor = ifPresent("frame.color", "color", readColor);
+  const frameNameColor = ifPresent("frame.nameColor", "color", readColor);
+  // read before the UI font, which looks for any font family by its name
+  const frameNameFont = ifPresent(
+    "frame.nameFont",
+    "fontFamily",
+    readFontFamily,
+  );
 
   // read before the palette, which takes a document's unclaimed colors
   const NOTE = "color.note.";
@@ -1022,6 +1041,9 @@ export const readThemeTokens = (
       ),
       ...definedEntries({
         alpha: ifPresent("frame.alpha", "number", inRange(0, 1)),
+        color: frameColor,
+        nameColor: frameNameColor,
+        nameFont: frameNameFont,
       }),
     },
     note: {
@@ -1399,6 +1421,12 @@ export const THEME_TOKENS_SCHEMA = {
       alpha: number("frame outline opacity", 0, 1),
       radius: dimension("frame corner radius, in screen pixels"),
       nameSize: dimension("frame name font size, in screen pixels"),
+      color: color("frame outlines; default: ink"),
+      nameColor: color("frame names; default: derived from the ink"),
+      nameFont: token(
+        "the font frame names are set in; default: font.ui",
+        FONT_FAMILY_VALUE,
+      ),
     }),
   },
 } as const;

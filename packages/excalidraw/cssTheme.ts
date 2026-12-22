@@ -54,7 +54,8 @@ export type CanvasTheme = Readonly<{
   frameNameColor?: string;
   /** frame name font size in screen pixels */
   frameNameSize?: number;
-  /** CSS font-family list frame names are set in: the theme's UI font */
+  /** CSS font-family list frame names are set in: `--canvas-frame-name-font`,
+   * or the theme's UI font */
   frameNameFontFamily?: string;
   /** the sticky note shadow's offset, in scene units at detail scale 1 */
   stickyNoteShadowX?: number;
@@ -382,7 +383,9 @@ export const readCssTheme = (style: {
     frameNameColor: color("--canvas-frame-name-color"),
     frameNameSize: positiveNumber(read("--canvas-frame-name-size")),
     frameNameFontFamily:
-      style.getPropertyValue("--ui-font").trim() || undefined,
+      style.getPropertyValue("--canvas-frame-name-font").trim() ||
+      style.getPropertyValue("--ui-font").trim() ||
+      undefined,
     ...stickyNoteShadow(read("--canvas-sticky-note-shadow")),
     ...stickyNoteEdge(read("--canvas-sticky-note-edge")),
   });

@@ -3,6 +3,7 @@ import {
   applyDarkModeFilter,
   contrastRatio,
   generateThemeCss,
+  mergeThemeTokens,
   removeDarkModeFilter,
 } from "@excalidraw/common";
 
@@ -176,6 +177,60 @@ describe("generateThemeCss", () => {
           panel: "#1e1e1e",
         }),
       ).toBe("0.35");
+    });
+  });
+
+  describe("when the tokens style frames of their own", () => {
+    const framed = (frame: Record<string, unknown>) => {
+      const { frame: base, ...rest } = tokens();
+      const { alpha, ...width } = base as Record<string, unknown>;
+      return generateThemeCss(
+        mergeThemeTokens({ ...rest, frame: width }, { frame }),
+      );
+    };
+
+    it("draws outlines in their color, opaque unless given an alpha", () => {
+      expect(
+        property(framed({ color: "#ff00aa" }).css, "--canvas-frame-color"),
+      ).toBe("rgba(255, 0, 170, 1)");
+      expect(
+        property(
+          framed({ color: "#ff00aa", alpha: 0.5 }).css,
+          "--canvas-frame-color",
+        ),
+      ).toBe("rgba(255, 0, 170, 0.5)");
+    });
+
+    it("sets names in their color and font, and leaves the UI font", () => {
+      const { css, warnings } = framed({
+        nameColor: "{color.accent}",
+        nameFont: "Shantell Sans",
+      });
+      expect(property(css, "--canvas-frame-name-font")).toBe(
+        '"Shantell Sans", system-ui, sans-serif',
+      );
+      expect(property(css, "--ui-font")).not.toContain("Shantell");
+      const name = property(css, "--canvas-frame-name-color")!;
+      expect(contrastRatio(name, "#ebe4d6")).toBeGreaterThanOrEqual(4.5);
+      expect(warnings).toContainEqual(
+        expect.objectContaining({ token: "frame.nameColor", to: name }),
+      );
+    });
+
+    it("does not take the colors for the palette's", () => {
+      const { css, warnings } = generateThemeCss(
+        mergeThemeTokens({}, { "frame.color": "#ff00aa" }),
+      );
+      expect(property(css, "--color-picks-stroke")).not.toContain("#ff00aa");
+      expect(warnings.filter(({ token }) => token.startsWith("frame"))).toEqual(
+        [],
+      );
+    });
+
+    it("names no frame font without the token", () => {
+      expect(
+        property(generateThemeCss(tokens()).css, "--canvas-frame-name-font"),
+      ).toBeUndefined();
     });
   });
 

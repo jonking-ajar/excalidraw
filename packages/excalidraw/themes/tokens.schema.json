@@ -742,6 +742,93 @@
             "$extensions": { "type": "object" },
             "$deprecated": { "type": ["boolean", "string"] }
           }
+        },
+        "color": {
+          "type": "object",
+          "description": "frame outlines; default: ink",
+          "properties": {
+            "$value": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": ["colorSpace", "components"],
+                      "properties": {
+                        "colorSpace": { "type": "string", "description": "srgb is read directly; other spaces use hex" },
+                        "components": { "type": "array", "items": { "anyOf": [{ "type": "number" }, { "const": "none" }] } },
+                        "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                      }
+                    },
+                    { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", "description": "a hex string, as in the drafts before 2025.10" }
+                  ]
+                },
+                { "type": "string", "pattern": "^\\{[^{}]+\\}$", "description": "an alias, {group.token}" },
+                { "type": "object", "required": ["$ref"], "properties": { "$ref": { "type": "string", "pattern": "^#/" } } }
+              ]
+            },
+            "$ref": { "type": "string", "pattern": "^#/" },
+            "$type": { "type": "string" },
+            "$description": { "type": "string" },
+            "$extensions": { "type": "object" },
+            "$deprecated": { "type": ["boolean", "string"] }
+          }
+        },
+        "nameColor": {
+          "type": "object",
+          "description": "frame names; default: derived from the ink",
+          "properties": {
+            "$value": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": ["colorSpace", "components"],
+                      "properties": {
+                        "colorSpace": { "type": "string", "description": "srgb is read directly; other spaces use hex" },
+                        "components": { "type": "array", "items": { "anyOf": [{ "type": "number" }, { "const": "none" }] } },
+                        "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                      }
+                    },
+                    { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", "description": "a hex string, as in the drafts before 2025.10" }
+                  ]
+                },
+                { "type": "string", "pattern": "^\\{[^{}]+\\}$", "description": "an alias, {group.token}" },
+                { "type": "object", "required": ["$ref"], "properties": { "$ref": { "type": "string", "pattern": "^#/" } } }
+              ]
+            },
+            "$ref": { "type": "string", "pattern": "^#/" },
+            "$type": { "type": "string" },
+            "$description": { "type": "string" },
+            "$extensions": { "type": "object" },
+            "$deprecated": { "type": ["boolean", "string"] }
+          }
+        },
+        "nameFont": {
+          "type": "object",
+          "description": "the font frame names are set in; default: font.ui",
+          "properties": {
+            "$value": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1 },
+                    { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+                  ]
+                },
+                { "type": "string", "pattern": "^\\{[^{}]+\\}$", "description": "an alias, {group.token}" },
+                { "type": "object", "required": ["$ref"], "properties": { "$ref": { "type": "string", "pattern": "^#/" } } }
+              ]
+            },
+            "$ref": { "type": "string", "pattern": "^#/" },
+            "$type": { "type": "string" },
+            "$description": { "type": "string" },
+            "$extensions": { "type": "object" },
+            "$deprecated": { "type": ["boolean", "string"] }
+          }
         }
       }
     }

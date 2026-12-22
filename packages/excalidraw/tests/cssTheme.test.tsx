@@ -229,6 +229,16 @@ describe("readCssTheme", () => {
     });
   });
 
+  it("sets frame names in their own font over the UI font", () => {
+    const { canvas } = readCssTheme(
+      styleOf({
+        "--ui-font": "Inter, sans-serif",
+        "--canvas-frame-name-font": '"Shantell Sans", sans-serif',
+      }),
+    );
+    expect(canvas.frameNameFontFamily).toBe('"Shantell Sans", sans-serif');
+  });
+
   it("ignores a negative frame radius and a zero name size", () => {
     expect(
       readCssTheme(
