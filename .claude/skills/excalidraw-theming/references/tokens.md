@@ -29,6 +29,8 @@ Colors are 2025.10 color objects, `{ "colorSpace": "srgb", "components": [r, g, 
 | `surface.radius` | `dimension` | panel corner radius | panels, popovers, dialogs |
 | `frame.width`, `frame.alpha` | `dimension`, `number` | outline width, alpha of ink | frame outlines |
 | `frame.radius`, `frame.nameSize` | `dimension` | corner radius and name size, in screen pixels | frame outlines and names |
+| `frame.color`, `frame.nameColor` | `color` | optional outline and name colors | derived from the ink when absent |
+| `frame.nameFont` | `fontFamily` | optional font for frame names, or a fallback list | `--canvas-frame-name-font`; `font.ui` when absent |
 
 The root `$description` is one or two sentences on the look. It becomes the CSS header comment.
 
