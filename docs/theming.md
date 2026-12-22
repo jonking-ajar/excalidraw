@@ -153,6 +153,9 @@ Values with a plain meaning are standard tokens at known paths. Every token is o
 | `frame.width`, `frame.alpha` | `dimension`, `number` | frame outlines | 1px, 0.2 (0.35 on a dark canvas) |
 | `frame.radius` | `dimension` | frame corner radius, in screen pixels | 4px |
 | `frame.nameSize` | `dimension` | frame name font size, in screen pixels | 12px |
+| `frame.color` | `color` | frame outlines; opaque unless `frame.alpha` says otherwise | the ink |
+| `frame.nameColor` | `color` | frame names | derived from the ink |
+| `frame.nameFont` | `fontFamily` | the font frame names are set in; a list is written as a CSS fallback list | `font.ui` |
 
 The choices only this editor has live in `$extensions["com.hypnodroid.draw"]`: `name`, `mode` (light or dark; by default dark when the canvas is dark), `stroke` (`width`, `roundness`, `arrowhead`, `arrowType`, `fill`), `pen.pressure`, `surface` (`border`, `shadow`), `note` (`shadow`: `none`, `soft`, `lifted` or `hard`; `edge`: `none`, `hairline` (1 unit of the note ink at 14%), `ink` (2 units of it) or `accent` (1 unit of the accent); by default they follow `surface.shadow` and `surface.border`, with `long` giving `lifted` and `bold` giving `ink`), `washes` (four palette token names for the background swatches), `backdrop` and `extra` CSS. The spec asks that extensions hold only data that is not crucial to a token's value, so each one has a default. The root `$description` is the theme's description.
 
@@ -252,7 +255,8 @@ A value the editor can't parse is ignored, and the built-in value stays.
 | `--canvas-frame-width` | outline width in screen pixels | `1` |
 | `--canvas-frame-radius` | corner radius in screen pixels, 0 for square | `8` |
 | `--canvas-frame-name-color` | any CSS color (frame names are DOM) | `#999999` |
-| `--canvas-frame-name-size` | name font size in screen pixels; names are set in `--ui-font` | `14` |
+| `--canvas-frame-name-size` | name font size in screen pixels; names are set in `--canvas-frame-name-font` | `14` |
+| `--canvas-frame-name-font` | a CSS `font-family` list; unset, names are set in `--ui-font` | `"Shantell Sans", sans-serif` |
 | `--canvas-sticky-note-shadow` | `none`, or `<x> <y> [<blur>] <color>`: the offset in scene units at detail scale 1 (each at most 16 either way), an optional blur radius as in `box-shadow` (the larger offset plus the blur is held to 20, the room around a note's cached bitmap; a larger blur shrinks to fit) and any CSS color | `3 3 rgba(0, 0, 0, 0.16)` |
 | `--canvas-sticky-note-edge` | `none`, or `<width> <color>`: the line just inside a note's outline, in scene units (above 0, at most 8) | `0.5 rgba(0, 0, 0, 0.08)` |
 

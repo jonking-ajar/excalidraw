@@ -13,6 +13,11 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Frame theme tokens (2026-12-21)
+
+- Theme tokens `frame.color`, `frame.nameColor` and `frame.nameFont` color frame outlines and names, and set names in a font of their own. An outline with a `color` is opaque unless `frame.alpha` is given; a name color that reads under 4.5:1 on the canvas is moved, with a warning.
+- New CSS custom property `--canvas-frame-name-font`. Without it, names are set in `--ui-font`, as before.
+
 ### Phone fixes for the radial palette (2026-11-20)
 
 - A finger held still on the canvas and then lifted leaves only the ring open. The browser's click on release used to land on the hub, under the finger, and open the context menu as well (or, near an edge, pick a slice). The ring now acts only on a press made on it. Keyboard activation is unchanged.

@@ -373,6 +373,22 @@ const generate = (
     "--control-note": papers[0].paper,
   };
 
+  const frameNameColor = tokens.frame.nameColor
+    ? legible(
+        "frame.nameColor",
+        tokens.frame.nameColor,
+        canvas,
+        4.5,
+        "frame names on the canvas",
+      )
+    : muted;
+  const fontList = (families: string[]) =>
+    `${families
+      .map((family) =>
+        GENERIC_FONTS.includes(family) ? family : `"${family}"`,
+      )
+      .join(", ")}, system-ui, sans-serif`;
+
   const list = (entries: string[][]) =>
     entries.map((entry) => entry.join(" ")).join(",\n    ");
   const shadow =
@@ -409,13 +425,18 @@ ${tokens.description.replace(/(.{1,72})(\s|$)/g, " * $1\n").trimEnd()}
   }
   --canvas-handle-fill: ${panel};
   --canvas-frame-color: ${rgba(
-    elementInk,
-    tokens.frame.alpha ?? FRAME_ALPHA[mode],
+    tokens.frame.color ?? elementInk,
+    tokens.frame.alpha ?? (tokens.frame.color ? 1 : FRAME_ALPHA[mode]),
   )};
   --canvas-frame-width: ${tokens.frame.width};
   --canvas-frame-radius: ${tokens.frame.radius};
-  --canvas-frame-name-color: ${muted};
-  --canvas-frame-name-size: ${tokens.frame.nameSize};
+  --canvas-frame-name-color: ${frameNameColor};
+  --canvas-frame-name-size: ${tokens.frame.nameSize};${
+    tokens.frame.nameFont
+      ? `
+  --canvas-frame-name-font: ${fontList(tokens.frame.nameFont)};`
+      : ""
+  }
   --canvas-sticky-note-shadow: ${NOTE_SHADOWS[tokens.note.shadow](
     noteInkShown,
   )};
@@ -461,9 +482,7 @@ ${tokens.description.replace(/(.{1,72})(\s|$)/g, " * $1\n").trimEnd()}
     ...strokeEntries.slice(1, 5).map((entry) => entry[4]),
   ].join(" ")};
 
-  --ui-font: ${tokens.type.ui
-    .map((family) => (GENERIC_FONTS.includes(family) ? family : `"${family}"`))
-    .join(", ")}, system-ui, sans-serif;
+  --ui-font: ${fontList(tokens.type.ui)};
   --text-primary-color: ${ink};
   --color-on-surface: ${ink};
   --icon-fill-color: ${ink};
